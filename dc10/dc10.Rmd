@@ -536,7 +536,7 @@ last_year <- max(art_data$year)
 ```
 
 ```{r}
-set.seed(2025)
+set.seed(42)
 
 # Build the events table
 events <- art_data |>
@@ -581,6 +581,218 @@ ggplot(events, aes(x = time, fill = fuel)) +
 
 ```
 
+### Sound
+
+Design the audio track for the artwork, using the library 'tuneR'. Sound is coded as a sequence of numbers between -1 and 1, called samples: each one indicates how the speaker should behave at a given instant.
+Standard CDs sampling rate is 44,100 samples per second. The audio track lasts 73 seconds, since we decided to use 0.25 seconds per year, per 276 years, plus 4 seconds of tail, meaning approximately a vector of 3.2 million values.
+A vector containing only zeros represents silence. To play a click, we simply add its samples values at the appropriate positions in the vector.
+
+```{r}
+# Create the empty track
+sr <- 44100 # samples per second
+duration <- nrow(art_data) * sec_per_year + 4 # 69s of history + 4 s of tail
+n <- round(duration * sr) # total number of samples
+```
+
+```{r}
+# Define the clicking sound for each fuel type
+make_click <- function(fuel) {
+  t <- seq(0, 0.08, by = 1 / sr) # 80 ms of time
+  noise <- rnorm(length(t)) # white noise
+  if (fuel == "coal") {
+    # low, dull thump: a ~200 Hz tone plus a very short burst of noise
+    f <- runif(1, 180, 220)
+    s <- sin(2 * pi * f * t) * exp(-t / 0.020) +
+      0.3 * noise * exp(-t / 0.003)
+  } else if (fuel == "oil") {
+    # mid "tock": a ~700 Hz tone that dies out quickly
+    f <- runif(1, 650, 750)
+    s <- sin(2 * pi * f * t) * exp(-t / 0.008)
+  } else {
+    # gas: bright, high "tick": a ~3000 Hz tone plus a shorter burst of noise
+    f <- runif(1, 2800, 3200)
+    s <- 0.7 + sin(2 * pi * f * t) * exp(-t / 0.004) +
+      0.2 * noise * exp(-t / 0.002)
+  }
+  s
+}
+```
+
+The function generates an 80-millisecond click (about 3,500 samples), with a distinct timbre for each fuel.
+
+- **Pitch:** `sin(2 * pi * f * t)` sets the tone: low for coal (~200 Hz), medium for oil (~700 Hz), and high for gas (~3,000 Hz).
+- **Decay:** `exp(-t / τ)` gradually fades the tone, creating a percussive sound. The time constant `τ` controls its duration: 20 ms for coal, 8 ms for oil, and 4 ms for gas.
+- **Noise:** `rnorm()` adds a brief burst of random noise, fading within 2–3 ms to create a sharp initial crack, like a Geiger counter.
+- **Random variation:** `runif()` slightly varies the frequency of each click, avoiding a repetitive, mechanical sound.
+
+
+```{r}
+# Place the ticks on the track
+clicks <- numeric(n) # an empty silent track
+set.seed(1)
+for (i in seq_len(nrow(events))) {
+  start <- round(events$time[i] * sr) + 1 # sample where the click starts
+  s <- make_click(events$fuel[i])
+  idx <- start:(start+length(s) - 1) # samples covered by the click
+  clicks[idx] <- clicks[idx] + s # add the click to the track
+}
+```
+
+Other than clicks, we want to also have a background noise, which should represent the temperature change caused by CO2 emissions.
+
+```{r}
+# Background temperature noise
+max_temp <- max(art_data$temperature)
+t_all <- (seq_len(n) - 1) / sr # time of every sample, in seconds
+
+temp <- approx(x = (art_data$year - first_year) * sec_per_year,
+               y = art_data$temperature,
+               xout = t_all, rule = 2)$y # temperature at every sample
+
+freq <- 110 * 2^(temp / max_temp) # from 110 to 220 Hz (one octave)
+phase <- 2 * pi * cumsum(freq) / sr
+amp <- 0.02 + 0.25 * temp / max_temp # from almost silent to clearly audible
+
+drone <- amp * (sin(phase) + 0.5 * sin(2 * phase) + 0.25 * sin(3 * phase))
+
+# Tail: the drone goes on for 2 s after the last year, then fades out in 0.5 s
+history_end <- nrow(art_data) * sec_per_year # 69 s
+fade <- pmin(1, pmax(0, (history_end + 2 - t_all) / 0.5))
+drone <- drone * fade
+```
+
+- **Interpolation:** `approx()` linearly interpolates yearly temperature values to match all 3.1 million audio samples. `rule = 2` extends the last value through the final 2 seconds.
+- **Pitch:** `110 * 2^(temp / max_temp)` maps temperature to frequency, from 110 Hz at 0 °C to 220 Hz at 1.22 °C. Each equal temperature increase produces an equal rise in pitch.
+- **Phase:** `cumsum()` accumulates frequency changes over time, ensuring a continuous waveform rather than abrupt pitch jumps.
+- **Amplitude:** `amp` controls volume, increasing with global warming.
+- **Harmonics:** Additional sine waves at double and triple the frequency enrich the sound and make it more audible on laptop speakers.
+
+```{r}
+# Mix the track and save it
+mix <- clicks + drone
+mix <- tanh(mix / 2) # soft limiter: manages the loudest peaks
+mix <- mix / max(abs(mix)) * 0.9 # uses only 90% of the available range
+
+wave <- Wave(left = round(mix * 32767), samp.rate = sr, bit = 16)
+writeWave(wave, "data/track.wav")
+```
+
+```{r}
+# Check the loudness level, year by year
+loudness <- tibble(value = mix,
+                   year = first_year + floor(t_all / sec_per_year)) |>
+  filter(year <= last_year) |>
+  group_by(year) |>
+  summarise(rms = sqrt(mean(value^2)))
+
+loudness |> ggplot(aes(x = year, y = rms)) +
+  geom_line() +
+  labs(title = "Loudness of the artwork, year by year",
+       x = "Year", y = "Loudness (RMS)") + # root mean square, standard average measure for signal loudness
+  theme_minimal()
+```
+
+
+### Visual
+
+We now generate the 1.798 lines, one per event, and produce the visual side of the artwork. 
+We will use the flow field technique, the same one used in the Fidenza project. The canvas is covered by an invisible grid of directions, one per cell. Each line starts at a point and advances in small steps, following the direction of the cell it occupies at each step, like a leaf carried by a current. Nearby lines follow similar currents, forming the flowing bundles characteristic of Fidenza.
+
+```{r}
+set.seed(42)
+grid_n <- 200
+noise <- noise_perlin(c(grid_n, grid_n), frequency = 0.008) # Perlin noise
+noise <- noise / max(abs(noise)) # rescale to [-1, 1]
+```
+
+We create a 200 x 200 matrix of Perlin noise: random values that change gradually, meaning that in closer cells they have similar values. Frequency regulates the size of the vortexes, the smaller it is, more the movement is slow and steady.
+
+```{r}
+# Function to draw a line
+trace_stroke <- function(x0, y0, turbulence, n_steps, step = 0.004) {
+  x <- numeric(n_steps)
+  y <- numeric(n_steps)
+  x[1] <- x0
+  y[1] <- y0
+  for (k in 2:n_steps) {
+    i <- min(max(ceiling(x[k - 1] * grid_n), 1), grid_n) # grid column
+    j <- min(max(ceiling(y[k - 1] * grid_n), 1), grid_n) # grid row
+    angle <- turbulence * pi * noise[i, j]
+    x[k] <- x[k - 1] + step * cos(angle)
+    y[k] <- y[k - 1] + step * sin(angle)
+  }
+  tibble(k = seq_len(n_steps), x = x, y = y)
+}
+```
+
+The canvas is a unit square. Each position is mapped to a cell in a 200 × 200 grid, with boundary checks to keep the indices within range. The angle is determined by the noise value and a *turbulence* parameter, which controls how far lines can deviate from the horizontal. Finally, cos() and sin() determine each step's horizontal and vertical displacement, with a fixed step length of 0.004. The function returns a tibble containing every point along each line, with `k` recording its step number for the animation.
+
+```{r}
+# One line per each event
+edge <- 0.03
+
+strokes <- events |>
+  mutate(x0 = runif(n(), edge, 1 - edge),
+         y0 = runif(n(), edge, 1 - edge),
+         turbulence = 0.15 + 0.85 * temperature / max_temp,
+         n_steps = sample(30:90, n(), replace = TRUE),
+         width = sample(c(0.6, 1.2, 2.4), n(), replace = TRUE,
+                        prob = c(0.5, 0.35, 0.15)))
+
+paths <- strokes |>
+  mutate(path = pmap(list(x0, y0, turbulence, n_steps), trace_stroke)) |>
+  select(id, fuel, time, period, width, path) |>
+  unnest(path) |>
+  group_by(id) |>
+  filter(cumall(x > edge & x < 1 - edge & y > edge & y < 1 - edge)) |>
+  ungroup()
+
+nrow(paths)
+n_distinct(paths$id)
+```
+
+`strokes` assigns each line a random starting point, a length of 30–90 steps, and one of three stroke widths, favouring thinner lines. Its turbulence increases with temperature, from 0.15 to 1, making older lines calmer and more recent ones increasingly chaotic. `pmap()` applies `trace_stroke()` to each row, storing the resulting paths as nested tibbles in a list-column. `unnest()` then expands them into one row per point.
+
+Let's build a slide to visualize how the visualization works. I will generate six different images, one per time period that I defined in the statistical analysis section.
+
+```{r six-canvases, fig.width = 16, fig.height = 9, dpi = 120, dev = "ragg_png", out.width = "100%", dev.args = list(background = "#C9CFD5")}
+background_pal <- scales::seq_gradient_pal("white", "#D9C7B0", "Lab")
+
+panel_bg <- events |>
+  group_by(period) |>
+  summarise(temperature = max(temperature)) |>
+  mutate(fill = background_pal(temperature / max_temp))
+
+slide <- ggplot(paths) +
+  geom_rect(data = panel_bg, aes(xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = fill)) +
+  geom_path(aes(x, y, group = id, colour = fuel, linewidth = width),
+            lineend = "round", alpha = 0.9) +
+  facet_wrap(~ period, nrow = 2, strip.position = "bottom") +
+  scale_fill_identity() +
+  scale_colour_manual(values = fuel_colours,
+                      breaks = c("coal", "oil", "gas"),
+                      name = "1 line =\n1 billion tonnes\nof CO2",
+                      guide = guide_legend(override.aes = list(linewidth = 2.4))) +
+  scale_linewidth_identity() +
+  coord_fixed() +
+  theme_void() +
+  theme(plot.background   = element_rect(fill = "#C9CFD5", colour = NA),
+        panel.background  = element_rect(fill = "white", colour = NA),
+        panel.border      = element_rect(colour = "grey85", fill = NA),
+        panel.spacing     = unit(1.5, "lines"),
+        strip.text        = element_text(size = 13, colour = "grey30", margin = margin(t = 6)),
+        legend.position   = "left",
+        legend.title      = element_text(size = 10, colour = "grey35"),
+        legend.text       = element_text(size = 12, colour = "grey25"),
+        legend.key        = element_blank(),
+        legend.key.width  = unit(2.2, "lines"),
+        legend.key.height = unit(2.2, "lines"),
+        plot.margin       = margin(20, 120, 20, 60))
+
+slide
+
+ggsave("data/six_canvases.png", slide, width = 16, height = 9, dpi = 120)
+```
 
 
 
