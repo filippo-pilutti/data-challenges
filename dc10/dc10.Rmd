@@ -600,10 +600,10 @@ make_click <- function(fuel) {
   t <- seq(0, 0.08, by = 1 / sr) # 80 ms of time
   noise <- rnorm(length(t)) # white noise
   if (fuel == "coal") {
-    # low, dull thump: a ~200 Hz tone plus a very short burst of noise
-    f <- runif(1, 180, 220)
-    s <- sin(2 * pi * f * t) * exp(-t / 0.020) +
-      0.3 * noise * exp(-t / 0.003)
+    # crackling thump: a ~250 Hz tone plus a strong burst of noise
+    f <- runif(1, 230, 270)
+    s <- 0.7 * sin(2 * pi * f * t) * exp(-t / 0.015) +
+      0.8 * noise * exp(-t / 0.006)
   } else if (fuel == "oil") {
     # mid "tock": a ~700 Hz tone that dies out quickly
     f <- runif(1, 650, 750)
@@ -611,7 +611,7 @@ make_click <- function(fuel) {
   } else {
     # gas: bright, high "tick": a ~3000 Hz tone plus a shorter burst of noise
     f <- runif(1, 2800, 3200)
-    s <- 0.7 + sin(2 * pi * f * t) * exp(-t / 0.004) +
+    s <- 0.7 * sin(2 * pi * f * t) * exp(-t / 0.004) +
       0.2 * noise * exp(-t / 0.002)
   }
   s
@@ -641,7 +641,7 @@ for (i in seq_len(nrow(events))) {
 Other than clicks, we want to also have a background noise, which should represent the temperature change caused by CO2 emissions.
 
 ```{r}
-# Background temperature noise
+# Background noise: a dark rumbling noise that grows with warming
 max_temp <- max(art_data$temperature)
 t_all <- (seq_len(n) - 1) / sr # time of every sample, in seconds
 
@@ -649,16 +649,22 @@ temp <- approx(x = (art_data$year - first_year) * sec_per_year,
                y = art_data$temperature,
                xout = t_all, rule = 2)$y # temperature at every sample
 
-freq <- 110 * 2^(temp / max_temp) # from 110 to 220 Hz (one octave)
-phase <- 2 * pi * cumsum(freq) / sr
-amp <- 0.02 + 0.25 * temp / max_temp # from almost silent to clearly audible
-
-drone <- amp * (sin(phase) + 0.5 * sin(2 * phase) + 0.25 * sin(3 * phase))
-
-# Tail: the drone goes on for 2 s after the last year, then fades out in 0.5 s
+# Tail: the smog goes on for 1 s after the last year, then fades out in 1 s
 history_end <- nrow(art_data) * sec_per_year # 69 s
-fade <- pmin(1, pmax(0, (history_end + 2 - t_all) / 0.5))
-drone <- drone * fade
+fade <- pmin(1, pmax(0, (history_end + 2 - t_all) / 1))
+
+# Remove slow drifts (DC offset) from a signal
+highpass <- function(x, ms = 20) {
+  k <- round(ms / 1000 * sr) # window, in samples
+  trend <- stats::filter(x, rep(1 / k, k), sides = 2) # moving average = slow part
+  trend[is.na(trend)] <- 0
+  x - as.numeric(trend) # keep only the fast part
+}
+
+set.seed(3)
+smog <- stats::filter(rnorm(n), 0.97, method = "recursive")
+smog <- highpass(as.numeric(smog) / sd(smog), ms = 50)
+smog <- smog * (0.01 + 0.35 * temp / max_temp) * fade
 ```
 
 - **Interpolation:** `approx()` linearly interpolates yearly temperature values to match all 3.1 million audio samples. `rule = 2` extends the last value through the final 2 seconds.
@@ -669,7 +675,7 @@ drone <- drone * fade
 
 ```{r}
 # Mix the track and save it
-mix <- clicks + drone
+mix <- highpass(clicks) + smog
 mix <- tanh(mix / 2) # soft limiter: manages the loudest peaks
 mix <- mix / max(abs(mix)) * 0.9 # uses only 90% of the available range
 
@@ -795,4 +801,105 @@ ggsave("data/six_canvases.png", slide, width = 16, height = 9, dpi = 120)
 ```
 
 
+We can proceed to generate the 1.825 frames for the video, one every 1/25th of second for 73 seconds.
 
+```{r}
+fps <- 25 # frames per second
+grow_time <- 0.5 # seconds a line takes to be drawn
+n_frames <- ceiling(duration * fps) # 73 s x 25 = 1825 frames
+
+anim_paths <- paths |>
+  group_by(id) |>
+  mutate(point_time = time + (k - 1) / max(k) * grow_time) |>
+  ungroup()
+```
+
+```{r}
+# Drawing a photogram
+key <- tibble(fuel = c("coal", "oil", "gas"), y = c(0.40, 0.32, 0.24))
+
+year_at <- function(t) {
+  min(first_year + floor(t / sec_per_year), last_year)
+}
+
+background_at <- function(t) {
+  temp_now <- art_data$temperature[art_data$year == year_at(t)]
+  background_pal(temp_now / max_temp)
+}
+
+draw_frame <- function(t) {
+  visible <- filter(anim_paths, point_time <= t)
+  
+  ggplot() +
+    annotate("rect", xmin = 0, xmax = 1, ymin = 0, ymax = 1,
+             fill = background_at(t)) +
+    geom_path(data = visible,
+              aes(x, y, group = id, colour = fuel, linewidth = width * 0.7),
+              lineend = "round", alpha = 0.9) +
+    annotate("text", x = -0.08, y = 0.62, label = year_at(t),
+             size = 12, colour = "grey15", hjust = 1) +
+    geom_segment(data = key, aes(x = -0.44, xend = -0.34, y = y, yend = y, colour = fuel),
+                 linewidth = 1.6, lineend = "round") +
+    geom_text(data = key, aes(x = -0.30, y = y, label = fuel),
+              hjust = 0, size = 4, colour = "grey25") +
+    annotate("text", x = -0.44, y = 0.15, label = "1 line = 1 billion\ntonnes of CO2",
+             hjust = 0, vjust = 1, size = 3.4, colour = "grey35", lineheight = 0.95) +
+    scale_colour_manual(values = fuel_colours, guide = "none") +
+    scale_linewidth_identity() +
+    coord_fixed(xlim = c(-0.522, 1.522), ylim = c(-0.075, 1.075), expand = FALSE) +
+    theme_void() +
+    theme(plot.background = element_rect(fill = "white", colour = NA))
+}
+```
+
+
+- ´year_at(t)´ converts an instant of the video to the corresponding year, at 4 years per second.
+- ´background_at(t)´ takes the temperature of a year and transforms it to a color with ´background_pal()´
+- ´draw_frame(t)´ builds the frame at instant t
+
+```{r}
+draw_frame(duration)
+```
+
+```{r eval=FALSE}
+# Rendering of the frames
+dir.create("data/frames", showWarnings = FALSE)
+
+for (f in seq_len(n_frames)) {
+  t <- (f - 1) / fps
+  ragg::agg_png(sprintf("data/frames/frame_%04d.png", f),
+                width = 1280, height = 720, res = 100)
+  print(draw_frame(t))
+  dev.off()
+  if (f %% 100 == 0) message ("frame ", f, " of ", n_frames)
+}
+```
+
+
+### Final video with audio
+
+```{r eval=FALSE}
+# Mounting the video with the audio
+frame_files <- list.files("data/frames", pattern = "\\.png$", full.names = TRUE)
+length(frame_files) # expected 1825
+
+av_encode_video(frame_files,
+                output = "co2_geiger.mp4",
+                framerate = fps,
+                audio = "data/track.wav")
+```
+
+```{r}
+av_media_info("co2_geiger.mp4")
+```
+
+
+<video controls width="100%">
+  <source src="co2_geiger.mp4" type="video/mp4">
+</video>
+
+
+notes
+- re render with thicker lines 0.7 or 0.8
+- re render various times with different seeds to see of the flow field changes
+- audio should be ok like this
