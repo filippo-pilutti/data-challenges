@@ -15,9 +15,12 @@ knitr::opts_chunk$set(cache = TRUE, message = FALSE, warning = FALSE)
 
 ## Setup, import, data exploration
 
-```{r eval=FALSE}
+```{r}
 library(tidyverse)
+```
 
+
+```{r eval=FALSE}
 # Download data
 co2_raw <- read_csv(
   "https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv")
@@ -487,4 +490,97 @@ gdp_countries |>
 ```
 
 The scatterplot on logarithmic scales shows a strong, almost linear relationship between a country’s GDP and its CO2 emissions. A linear model on the log-transformed variables confirms it: GDP explains about 92% of the variation in emissions across countries (R² = 0.92), and the slope is close to 1 (1.01). Emissions grow roughly in proportion to GDP, so a country with a GDP ten times larger emits, on average, about ten times more CO2. The largest historical emitters lie close to the regression line, which means their emissions are mostly explained by the size of their economies. The residuals show which countries deviate most from this trend. North Korea, Turkmenistan, Trinidad and Tobago, Mongolia and Venezuela emit three to seven times more than expected, because their economies rely heavily on coal or on oil and gas extraction. Switzerland emits about a third of what its GDP would predict, thanks to a service-based economy and an almost carbon-free electricity supply. Uganda, the Democratic Republic of Congo, Sri Lanka and Ethiopia are also well below the line, largely because much of their energy comes from biomass, which is not included in fossil CO2 emissions. These results describe an association, not a causal effect: both GDP and emissions grow with population, so part of the relationship simply reflects the size of countries.
+
+
+## Data Artwork
+
+### The idea
+
+My idea is to use two senses for this data artwork: sight and hearing. I will be considering each billion tonnes of CO2 emitted by a fuel as an event. Each event will generate in the same instant a click sound and a line.
+
+| Data | Sound | Image |
+|:---|:---|:---|
+| **1 billion tonnes of CO₂ from a given fuel** | A click with the characteristic sound of that fuel | A line in the colour associated with that fuel |
+| **Annual emissions (flow)** | The density of clicks increases with emissions | The rate at which new lines emerge increases with emissions |
+| **Accumulated CO₂ (stock)** | — | Lines never disappear, representing the persistent accumulation of CO₂ in the atmosphere |
+| **CO₂-induced warming** | A continuous sound that progressively rises by one octave and increases in volume | The flow field becomes increasingly turbulent, evolving from calm, parallel lines into vortices |
+
+The visual part takes inspiration from Fidenza's flow field approach. Here turbulence is linked to the data, in particular to the rise of temperature caused by CO2 emissions, but it should be considered as a metaphor, not as a physical measure.
+
+### Data and parameters
+
+We will build the data table for the artwork generation, one row for each event: year, fuel, timing, period and that year's raise in temperature. Both sound and video will follow this table, keeping the synchronization.
+
+```{r}
+library(tuneR)
+library(ambient)
+library(av)
+library(ragg)
+```
+
+```{r}
+# Parameters
+unit <- 1000 # Amount of CO2 represented by one evnet (1 billion tonnes)
+sec_per_year <- 0.25 # Duration of one year in the artwork, in seconds
+fuel_colours <- c(coal = "#1e1e1e", oil = "#c8782a", gas = "#2f6db5")
+
+art_data <- co2_raw |>
+  filter(country == "World") |>
+  select(year, coal = coal_co2, oil = oil_co2, gas = gas_co2,
+         temperature = temperature_change_from_co2) |>
+  fill(temperature, .direction = "down") |>
+  mutate(temperature = replace_na(temperature, 0))
+
+first_year <- min(art_data$year)
+last_year <- max(art_data$year)
+```
+
+```{r}
+set.seed(2025)
+
+# Build the events table
+events <- art_data |>
+  pivot_longer(c(coal, gas, oil), names_to = "fuel", values_to = "emissions") |>
+  mutate(emissions = replace_na(emissions, 0)) |>
+  group_by(fuel) |>
+  mutate(cum_emissions = cumsum(emissions),
+         n_events = floor(cum_emissions / unit) -
+           floor(lag(cum_emissions, default = 0) / unit)) |>
+  ungroup() |>
+  uncount(n_events) |>
+  mutate(time = (year - first_year + runif(n())) * sec_per_year,
+         end = last_year - (last_year - year) %/% 25 * 25,
+         period = if_else(year <= 1900, paste0(first_year, "-1900"),
+                          paste0(end - 24, "-", end))) |>
+  arrange(time) |>
+  mutate(id = row_number()) |>
+  select(id, year, fuel, time, period, temperature)
+
+events
+```
+
+```{r}
+# Total number of events, and safety checks
+nrow(events)
+
+events |>
+  count(period, fuel) |>
+  pivot_wider(names_from = fuel, values_from = n, values_fill = 0)
+
+# Clicks in some years
+events |>
+  count(year) |>
+  filter(year %in% c(1900, 1950, 2000, 2025))
+
+ggplot(events, aes(x = time, fill = fuel)) +
+  geom_histogram(binwidth = 1) +
+  scale_fill_manual(values = fuel_colours) +
+  labs(title = "The score of the artwork",
+       x = "Seconds from the start", y = "Events per second", fill = "Fuel") +
+  theme_minimal()
+
+```
+
+
+
 
