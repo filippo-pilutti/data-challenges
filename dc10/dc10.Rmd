@@ -898,7 +898,7 @@ frame_files <- list.files("data/frames", pattern = "\\.png$", full.names = TRUE)
 length(frame_files) # expected 1825
 
 av_encode_video(frame_files,
-                output = "co2_geiger_4.mp4",
+                output = "co2_geiger_5.mp4",
                 framerate = fps,
                 audio = "data/track.wav")
 ```
