@@ -1,0 +1,214 @@
+---
+title: "Global warming through data"
+subtitle: "An artistic approach to 275 years of CO₂ emissions"
+author: "Filippo Pilutti"
+institute: "Advanced Data Science · University of Udine"
+format:
+  revealjs:
+    theme: simple
+    css: styles.css
+    width: 1600
+    height: 900
+    slide-number: true
+    transition: none
+    center: false
+---
+
+## Listen first {.center}
+
+<video data-autoplay controls src="co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
+
+::: caption
+Each click and each line is **1 billion tonnes of CO₂** from burning coal, oil or gas, 1750–2025
+:::
+
+::: notes
+(0:20 + video 1:13 = about 1:35)
+"Before explaining anything, I'd like you to watch and listen. Each click and each line is one billion tonnes of CO2."
+Start the video. Say nothing while it plays.
+:::
+
+## Making the invisible visible
+
+::: {.columns}
+::: {.column width="55%"}
+- CO₂ is **invisible**, odourless and silent: we only know it through numbers
+- Data art can make the invisible **perceptible**, so that scale and acceleration are felt, not just read
+- The model is the **Geiger counter**: an instrument that makes an invisible danger audible
+:::
+::: {.column width="45%" .centered}
+```{=html}
+<div class="flow">
+  <div class="box">1 billion tonnes of CO₂<span class="label">from coal, oil or gas</span></div>
+  <div class="arrow">&darr;</div>
+  <div class="box">1 event</div>
+  <div class="arrow">&swarr;&emsp;&emsp;&searr;</div>
+  <div class="pair">
+    <div class="box accent">1 click<span class="label">sound</span></div>
+    <div class="box accent">1 line<span class="label">image</span></div>
+  </div>
+</div>
+```
+:::
+:::
+
+::: notes
+(0:45)
+The key idea of data art: making the invisible visible. CO2 cannot be seen or heard.
+The Geiger counter turns radiation into clicks; here every billion tonnes of CO2 becomes a click and a line, at the same instant.
+:::
+
+## From data to events
+
+::: {.columns}
+::: {.column width="40%"}
+- World series (Our World in Data): CO₂ from **coal**, **oil**, **gas**, and warming caused by CO₂
+- A new event every time the **cumulative** emissions of a fuel cross 1 billion tonnes
+- **1,798 events**: 864 coal, 651 oil, 283 gas
+- 1 year = 0.25 s, so 1750–2025 lasts **69 seconds**
+:::
+::: {.column width="60%"}
+![](data/score.png){width="100%"}
+
+::: caption
+The score of the artwork: events per second
+:::
+:::
+:::
+
+::: notes
+(1:00)
+Data and events. Using cumulative sums means no fraction of a billion tonnes is lost.
+Inside its year each event falls at a random instant, so the clicks sound irregular like a real Geiger counter.
+The histogram is the "score": the same table drives both sound and video, which keeps them in sync.
+:::
+
+## The mapping
+
+| Data | Sound | Image |
+|:---|:---|:---|
+| 1 billion tonnes of CO₂ from a fuel | a click with the timbre of that fuel | a line in the colour of that fuel |
+| Annual emissions (**flow**) | density of the clicks | rate at which new lines appear |
+| Accumulated CO₂ (**stock**) | — | lines never disappear |
+| Warming caused by CO₂ | a dark rumble that grows louder | turbulence of the flow, canvas from white to warm beige |
+
+::: small
+Emissions change the **density** of the piece, warming changes its **character**. Flow and stock are kept apart, as in the climate: warming depends on accumulated CO₂.
+:::
+
+::: notes
+(1:00)
+Two design choices: flow vs stock (clicks fade, lines stay, like CO2 in the atmosphere), and warming as the only variable that changes the character of the piece.
+:::
+
+## The sound
+
+::: {.columns}
+::: {.column width="55%"}
+- <span class="coal">Coal</span>: a low, crackling thump
+- <span class="oil">Oil</span>: a mid-pitched "tock"
+- <span class="gas">Gas</span>: a bright, short tick
+- Background: dark noise, louder as the planet warms
+- Above ~20 clicks per second (around **1950**) the ear stops counting: the clicks merge into a roar
+:::
+::: {.column width="45%"}
+1880–1899
+
+<audio controls src="data/clip_1880.wav"></audio>
+
+2006–2025
+
+<audio controls src="data/clip_2006.wav"></audio>
+
+::: small
+Both 5 seconds long, same volume settings
+:::
+:::
+:::
+
+::: notes
+(1:15 including the two clips)
+Each click = decaying tone + burst of noise, built sample by sample with tuneR.
+Play the two clips: 20 years of the 19th century, then the last 20 years.
+:::
+
+## The image: a flow field
+
+![](data/flow_explained.png){width="88%" fig-align="center"}
+
+::: small
+As in Fidenza (Tyler Hobbs): a grid of directions from Perlin noise, each line follows the current. Turbulence grows with warming: a **metaphor**, not a physical measure.
+:::
+
+::: notes
+(1:00)
+Grey arrows: the direction of each cell. Lines start at a random point and follow the arrows.
+Same field for every line; only turbulence changes, from calm parallel lines in 1750 to vortices today.
+:::
+
+## Six periods, one canvas each
+
+![](data/six_canvases.png){width="100%"}
+
+::: notes
+(0:45)
+Same lines, split by period: 44, 75, 110, 266, 511, 792 lines.
+Colours show the fuel mix: coal alone in the 19th century, then oil and gas.
+The canvas warms with the temperature reached at the end of each period.
+:::
+
+## How it is made
+
+::: {.columns}
+::: {.column width="55%"}
+- **One table of events** drives sound and image: synchronised by construction
+- Sound: `tuneR`, 3.2 million samples written to a WAV file
+- Image: `ambient` (Perlin noise) + `ggplot2`, 1,825 frames
+- Video: `av` joins frames and audio into an MP4
+- Everything in **R**
+:::
+::: {.column width="45%"}
+::: small
+**A lesson learned**  
+A `+` instead of a `*` in one click added a constant to every gas click. Invisible in the code, it shifted the whole signal and made the ending quieter. Fixed with a high-pass filter.
+:::
+:::
+:::
+
+::: notes
+(0:45)
+Pipeline in one breath. The bug anecdote shows why checking the data (here, the loudness chart) matters also in art.
+:::
+
+## What the artwork reveals
+
+- **Time is lived, not read**: 150 years almost silent, then half of all clicks in the last 7 seconds
+- **Flow and stock** are separate: you hear the yearly dips (1945, 2009, 2020), but the lines never go away
+- **Emotional understanding**: the final roar and the silence after it say *how much* before any number
+
+::: small
+Limits: turbulence is a metaphor; cement and flaring are excluded; loudness does not grow in proportion to emissions, the information is in the density of the clicks.
+:::
+
+::: notes
+(1:00)
+Answer the two questions of the challenge in short form: data art reveals the experience of time and accumulation; emotional understanding is a legitimate entry point, complementary to the charts.
+:::
+
+## Thank you {.center}
+
+::: {.columns .middle}
+::: {.column width="74%"}
+![](data/final_frame.png){width="100%"}
+:::
+::: {.column width="26%" .centered}
+```{=html}
+<div class="next-year">2026<span class="qmark">?</span></div>
+```
+:::
+:::
+
+::: notes
+(0:15)
+"This is 2025. What will this canvas look like in 2026?"
+:::

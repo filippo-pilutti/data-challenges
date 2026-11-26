@@ -1009,3 +1009,85 @@ if (file.exists(video_path)) av_media_info(video_path)
 cat(sprintf('<video controls width="100%%"><source src="%s" type="video/mp4"></video>',
             video_path))
 ```
+
+
+
+
+
+```{r echo=FALSE}
+# ---- Material for the presentation ----
+# 1. The score of the artwork
+score_plot <- ggplot(art_events, aes(x = time, fill = fuel)) +
+  geom_histogram(binwidth = 1) +
+  scale_fill_manual(values = fuel_colours, breaks = fuel_order) +
+  labs(x = "Seconds from the start of the artwork", y = "Events per second",
+       fill = NULL) +
+  theme_minimal(base_size = 16) +
+  theme(legend.position = "top")
+ggsave(file.path(data_dir, "score.png"), score_plot,
+       width = 10, height = 5.5, dpi = 150, bg = "white")
+
+# 2. How the flow field works: directions of the grid and a few lines,
+#    at the minimum and at the maximum turbulence
+set.seed(7)
+arrow_grid <- expand_grid(i = seq(5, grid_n, by = 10),
+                          j = seq(5, grid_n, by = 10)) |>
+  mutate(x = (i - 0.5) / grid_n,
+         y = (j - 0.5) / grid_n,
+         noise = flow_noise[cbind(i, j)])
+
+turb_states <- tibble(
+  state = factor(c("1750: calm flow", "2025: turbulent flow"),
+                 levels = c("1750: calm flow", "2025: turbulent flow")),
+  turbulence = c(turb_min, turb_max))
+
+flow_arrows <- turb_states |>
+  cross_join(arrow_grid) |>
+  mutate(angle = turbulence * pi * noise,
+         xend = x + 0.03 * cos(angle),
+         yend = y + 0.03 * sin(angle))
+
+demo_starts <- tibble(x0 = runif(20, 0.1, 0.9), y0 = runif(20, 0.1, 0.9))
+
+demo_lines <- turb_states |>
+  cross_join(demo_starts) |>
+  mutate(line = row_number(),
+         path = pmap(list(x0, y0, turbulence, 80), trace_stroke)) |>
+  unnest(path) |>
+  group_by(line) |>
+  filter(cumall(x > edge & x < 1 - edge & y > edge & y < 1 - edge)) |>
+  ungroup()
+
+flow_plot <- ggplot() +
+  geom_segment(data = flow_arrows, aes(x, y, xend = xend, yend = yend),
+               colour = "grey70", linewidth = 0.3,
+               arrow = arrow(length = unit(0.06, "cm"))) +
+  geom_path(data = demo_lines, aes(x, y, group = line),
+            colour = fuel_colours[["oil"]], linewidth = 1.1, lineend = "round") +
+  facet_wrap(~ state) +
+  coord_fixed(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE) +
+  theme_void(base_size = 18) +
+  theme(strip.text = element_text(margin = margin(b = 8)),
+        panel.border = element_rect(colour = "grey85", fill = NA),
+        panel.spacing = unit(2, "lines"))
+ggsave(file.path(data_dir, "flow_explained.png"), flow_plot,
+       width = 12, height = 6.3, dpi = 150, bg = "white")
+
+# 3. Two 5-second audio clips: 1880-1899 and the last 20 years
+save_clip <- function(from_year, to_year, file) {
+  clip <- extractWave(wave,
+                      from = (from_year - year_first) * sec_per_year,
+                      to   = (to_year + 1 - year_first) * sec_per_year,
+                      xunit = "time")
+  writeWave(clip, file)
+}
+save_clip(1880, 1899, file.path(data_dir, "clip_1880.wav"))
+save_clip(2006, 2025, file.path(data_dir, "clip_2006.wav"))
+
+# 4. Last frame of the video, for the closing slide
+ragg::agg_png(file.path(data_dir, "final_frame.png"),
+              width = frame_px[1], height = frame_px[2], res = frame_res)
+print(draw_frame(duration))
+dev.off()
+```
+

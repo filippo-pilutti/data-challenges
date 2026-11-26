@@ -1,0 +1,77 @@
+/* Fonts: Source Serif 4 for titles, Source Sans 3 for text.
+   If there is no internet connection, the fallbacks (Georgia, Segoe UI) are used. */
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:wght@600;700&display=swap');
+
+/* Colours taken from the artwork palette */
+:root {
+  --coal: #111111;
+  --oil:  #B23A1E;
+  --gas:  #E08A2C;
+  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --sans:  'Source Sans 3', 'Segoe UI', Arial, sans-serif;
+}
+
+.reveal { font-family: var(--sans); color: var(--coal); }
+.reveal h1, .reveal h2, .reveal h3,
+.reveal .title, .reveal .subtitle {
+  font-family: var(--serif);
+  color: var(--coal);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.reveal h2 { border-bottom: 3px solid var(--oil); padding-bottom: 0.15em; }
+.reveal strong { color: var(--oil); }
+
+.reveal .small   { font-size: 0.65em; color: #555555; }
+.reveal .caption { font-size: 0.6em; color: #555555; text-align: center; }
+
+.reveal table { font-size: 0.8em; }
+.reveal table th { border-bottom: 2px solid var(--coal); }
+
+.coal { color: var(--coal); font-weight: 700; }
+.oil  { color: var(--oil);  font-weight: 700; }
+.gas  { color: var(--gas);  font-weight: 700; }
+
+/* Vertical diagram: 1 billion tonnes -> 1 event -> 1 click + 1 line */
+.flow  { display: flex; flex-direction: column; align-items: center; gap: 0.15em; }
+.pair  { display: flex; gap: 1.2em; }
+.box   {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.15em;
+  text-align: center;
+  border: 2px solid var(--coal);
+  border-radius: 10px;
+  padding: 0.25em 0.9em;
+}
+.box.accent { border-color: var(--oil); color: var(--oil); }
+.label {
+  display: block;
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: 0.5em;
+  color: #666666;
+}
+.arrow { font-size: 1.5em; line-height: 1; color: #999999; }
+
+/* Column whose content is centred vertically and horizontally */
+.reveal .column.centered {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Last slide: "2026?" next to the final frame */
+.next-year {
+  font-family: var(--serif);
+  font-size: 3.4em;
+  font-weight: 700;
+  color: #b5b5b5;
+  line-height: 1;
+}
+.next-year .qmark { color: var(--oil); }
+
+/* Columns aligned on their vertical centre */
+.reveal .columns.middle { align-items: center; }
+.reveal .columns.middle > .column { vertical-align: middle; }
