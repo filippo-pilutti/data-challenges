@@ -522,7 +522,13 @@ library(ragg)
 # Parameters
 unit <- 1000 # Amount of CO2 represented by one evnet (1 billion tonnes)
 sec_per_year <- 0.25 # Duration of one year in the artwork, in seconds
-fuel_colours <- c(coal = "#1e1e1e", oil = "#c8782a", gas = "#2f6db5")
+#fuel_colours <- c(coal = "#1e1e1e", oil = "#c8782a", gas = "#2f6db5")
+#fuel_colours <- c(coal = "#263238", oil = "#B4532A", gas = "#3E8E9E")
+#fuel_colours <- c(coal = "#000000", oil = "#FF3B00", gas = "#0057FF")
+#fuel_colours <- c(coal = "#7D8597", oil = "#F2A66B", gas = "#8EC3E6")
+fuel_colours <- c(coal = "#111111", oil = "#B23A1E", gas = "#E08A2C")
+
+
 
 art_data <- co2_raw |>
   filter(country == "World") |>
@@ -536,7 +542,11 @@ last_year <- max(art_data$year)
 ```
 
 ```{r}
-set.seed(42)
+# set.seed(42)
+# set.seed(1997)
+# set.seed(9999)
+# set.seed(433)
+set.seed(18)
 
 # Build the events table
 events <- art_data |>
@@ -705,7 +715,11 @@ We now generate the 1.798 lines, one per event, and produce the visual side of t
 We will use the flow field technique, the same one used in the Fidenza project. The canvas is covered by an invisible grid of directions, one per cell. Each line starts at a point and advances in small steps, following the direction of the cell it occupies at each step, like a leaf carried by a current. Nearby lines follow similar currents, forming the flowing bundles characteristic of Fidenza.
 
 ```{r}
-set.seed(42)
+#set.seed(42)
+#set.seed(1997)
+#set.seed(9999)
+#set.seed(433)
+set.seed(18)
 grid_n <- 200
 noise <- noise_perlin(c(grid_n, grid_n), frequency = 0.008) # Perlin noise
 noise <- noise / max(abs(noise)) # rescale to [-1, 1]
@@ -834,7 +848,7 @@ draw_frame <- function(t) {
     annotate("rect", xmin = 0, xmax = 1, ymin = 0, ymax = 1,
              fill = background_at(t)) +
     geom_path(data = visible,
-              aes(x, y, group = id, colour = fuel, linewidth = width * 0.7),
+              aes(x, y, group = id, colour = fuel, linewidth = width * 0.8),
               lineend = "round", alpha = 0.9) +
     annotate("text", x = -0.08, y = 0.62, label = year_at(t),
              size = 12, colour = "grey15", hjust = 1) +
@@ -884,13 +898,13 @@ frame_files <- list.files("data/frames", pattern = "\\.png$", full.names = TRUE)
 length(frame_files) # expected 1825
 
 av_encode_video(frame_files,
-                output = "co2_geiger.mp4",
+                output = "co2_geiger_4.mp4",
                 framerate = fps,
                 audio = "data/track.wav")
 ```
 
 ```{r}
-av_media_info("co2_geiger.mp4")
+av_media_info("co2_geiger_2.mp4")
 ```
 
 
@@ -898,8 +912,3 @@ av_media_info("co2_geiger.mp4")
   <source src="co2_geiger.mp4" type="video/mp4">
 </video>
 
-
-notes
-- re render with thicker lines 0.7 or 0.8
-- re render various times with different seeds to see of the flow field changes
-- audio should be ok like this
