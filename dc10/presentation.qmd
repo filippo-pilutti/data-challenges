@@ -7,6 +7,7 @@ format:
   revealjs:
     theme: simple
     css: styles.css
+    embed-resources: true
     width: 1600
     height: 900
     slide-number: true
@@ -16,7 +17,7 @@ format:
 
 ## Listen first {.center}
 
-<video data-autoplay controls src="data/co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
+<video data-autoplay controls src="co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
 
 ::: caption
 Each click and each line is **1 billion tonnes of CO₂** from burning coal, oil or gas, 1750–2025
@@ -32,7 +33,7 @@ Start the video. Say nothing while it plays.
 
 ::: {.columns}
 ::: {.column width="55%"}
-- CO₂ is **invisible**, odourless and silent: we only know it through numbers
+- CO₂ is **invisible**, odorless and silent: we only know it through numbers
 - Data art can make the invisible **perceptible**, so that scale and acceleration are felt, not just read
 - The model is the **Geiger counter**: an instrument that makes an invisible danger audible
 :::
