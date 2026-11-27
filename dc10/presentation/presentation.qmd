@@ -16,7 +16,7 @@ format:
 
 ## Listen first {.center}
 
-<video data-autoplay controls src="../co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
+<video data-autoplay controls src="data/co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
 
 ::: caption
 Each click and each line is **1 billion tonnes of CO₂** from burning coal, oil or gas, 1750–2025
