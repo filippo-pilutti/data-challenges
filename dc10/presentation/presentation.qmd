@@ -16,7 +16,7 @@ format:
 
 ## Listen first {.center}
 
-<video data-autoplay controls src="co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
+<video data-autoplay controls src="../co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;"></video>
 
 ::: caption
 Each click and each line is **1 billion tonnes of CO₂** from burning coal, oil or gas, 1750–2025
@@ -77,10 +77,59 @@ The score of the artwork: events per second
 :::
 
 ::: notes
-(1:00)
-Data and events. Using cumulative sums means no fraction of a billion tonnes is lost.
+(0:45)
+Data and events.
 Inside its year each event falls at a random instant, so the clicks sound irregular like a real Geiger counter.
 The histogram is the "score": the same table drives both sound and video, which keeps them in sync.
+:::
+
+## Building the events table in R
+
+::: {.columns}
+::: {.column width="58%"}
+```{.r code-line-numbers="|2-4|6-8|10|11-12"}
+art_events <- art_data |>
+  pivot_longer(c(coal, gas, oil),
+               names_to = "fuel",
+               values_to = "emissions") |>
+  group_by(fuel) |>
+  mutate(cum = cumsum(emissions),
+         n_events = floor(cum / unit) -
+           floor(lag(cum, default = 0) / unit)) |>
+  ungroup() |>
+  uncount(n_events) |>
+  mutate(time = (year - year_first + runif(n())) *
+           sec_per_year)
+```
+:::
+::: {.column width="42%"}
+::: small
+**Example: coal**, `unit` = 1,000 Mt
+:::
+
+| Year | Emissions (Mt) | Cumulative (Mt) | Events |
+|---:|---:|---:|---:|
+| 1806 | 32.7 | 989.5 | 0 |
+| 1807 | 36.2 | 1,025.7 | **1** |
+| 1808 | 35.5 | 1,061.2 | 0 |
+| … | … | … | … |
+| 2024 | 15,707.9 | 848,749.1 | 15 |
+| 2025 | 15,720.9 | 864,470.0 | **16** |
+
+::: small
+The remainder is carried over: no fraction of a billion tonnes is lost.
+:::
+:::
+:::
+
+::: notes
+(1:00)
+Step through the highlighted lines (right arrow):
+1. one row per year and fuel (pivot_longer);
+2. cumulative emissions, and how many multiples of 1 billion tonnes are crossed this year;
+3. uncount() repeats each row once per event;
+4. each event gets a random instant inside its year, at 0.25 s per year.
+Example: coal crosses 1 billion tonnes in 1807, the first click of the artwork.
 :::
 
 ## The mapping
@@ -105,31 +154,30 @@ Two design choices: flow vs stock (clicks fade, lines stay, like CO2 in the atmo
 
 ::: {.columns}
 ::: {.column width="55%"}
-- <span class="coal">Coal</span>: a low, crackling thump
-- <span class="oil">Oil</span>: a mid-pitched "tock"
-- <span class="gas">Gas</span>: a bright, short tick
+- Each click = a decaying tone + a short burst of noise
 - Background: dark noise, louder as the planet warms
 - Above ~20 clicks per second (around **1950**) the ear stops counting: the clicks merge into a roar
 :::
 ::: {.column width="45%"}
-1880–1899
+<span class="coal">Coal</span>: a low, crackling thump
 
-<audio controls src="data/clip_1880.wav"></audio>
+<audio controls src="data/sound_coal.wav"></audio>
 
-2006–2025
+<span class="oil">Oil</span>: a mid-pitched "tock"
 
-<audio controls src="data/clip_2006.wav"></audio>
+<audio controls src="data/sound_oil.wav"></audio>
 
-::: small
-Both 5 seconds long, same volume settings
-:::
+<span class="gas">Gas</span>: a bright, short tick
+
+<audio controls src="data/sound_gas.wav"></audio>
 :::
 :::
 
 ::: notes
-(1:15 including the two clips)
-Each click = decaying tone + burst of noise, built sample by sample with tuneR.
-Play the two clips: 20 years of the 19th century, then the last 20 years.
+(1:10 including the three examples)
+Each fuel has its own timbre, so the three can be told apart by ear, like the colours in the image.
+Play the three examples (five clicks each, about 2 seconds).
+Then: in the video, from around 1950 the clicks are so many that they merge into a continuous roar.
 :::
 
 ## The image: a flow field
@@ -151,7 +199,7 @@ Same field for every line; only turbulence changes, from calm parallel lines in 
 ![](data/six_canvases.png){width="100%"}
 
 ::: notes
-(0:45)
+(0:40)
 Same lines, split by period: 44, 75, 110, 266, 511, 792 lines.
 Colours show the fuel mix: coal alone in the 19th century, then oil and gas.
 The canvas warms with the temperature reached at the end of each period.
@@ -159,25 +207,15 @@ The canvas warms with the temperature reached at the end of each period.
 
 ## How it is made
 
-::: {.columns}
-::: {.column width="55%"}
 - **One table of events** drives sound and image: synchronised by construction
 - Sound: `tuneR`, 3.2 million samples written to a WAV file
 - Image: `ambient` (Perlin noise) + `ggplot2`, 1,825 frames
 - Video: `av` joins frames and audio into an MP4
 - Everything in **R**
-:::
-::: {.column width="45%"}
-::: small
-**A lesson learned**  
-A `+` instead of a `*` in one click added a constant to every gas click. Invisible in the code, it shifted the whole signal and made the ending quieter. Fixed with a high-pass filter.
-:::
-:::
-:::
 
 ::: notes
-(0:45)
-Pipeline in one breath. The bug anecdote shows why checking the data (here, the loudness chart) matters also in art.
+(0:30)
+Pipeline in one breath: one table, three outputs.
 :::
 
 ## What the artwork reveals
@@ -191,7 +229,7 @@ Limits: turbulence is a metaphor; cement and flaring are excluded; loudness does
 :::
 
 ::: notes
-(1:00)
+(0:55)
 Answer the two questions of the challenge in short form: data art reveals the experience of time and accumulation; emotional understanding is a legitimate entry point, complementary to the charts.
 :::
 

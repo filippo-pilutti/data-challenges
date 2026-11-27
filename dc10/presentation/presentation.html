@@ -34,6 +34,72 @@
       margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
       vertical-align: middle;
     }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      { color: #003b4f; background-color: #f1f3f5; }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span { color: #003b4f; } /* Normal */
+    code span.al { color: #ad0000; } /* Alert */
+    code span.an { color: #5e5e5e; } /* Annotation */
+    code span.at { color: #657422; } /* Attribute */
+    code span.bn { color: #ad0000; } /* BaseN */
+    code span.bu { } /* BuiltIn */
+    code span.cf { color: #003b4f; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #20794d; } /* Char */
+    code span.cn { color: #8f5902; } /* Constant */
+    code span.co { color: #5e5e5e; } /* Comment */
+    code span.cv { color: #5e5e5e; font-style: italic; } /* CommentVar */
+    code span.do { color: #5e5e5e; font-style: italic; } /* Documentation */
+    code span.dt { color: #ad0000; } /* DataType */
+    code span.dv { color: #ad0000; } /* DecVal */
+    code span.er { color: #ad0000; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #ad0000; } /* Float */
+    code span.fu { color: #4758ab; } /* Function */
+    code span.im { color: #00769e; } /* Import */
+    code span.in { color: #5e5e5e; } /* Information */
+    code span.kw { color: #003b4f; font-weight: bold; } /* Keyword */
+    code span.op { color: #5e5e5e; } /* Operator */
+    code span.ot { color: #003b4f; } /* Other */
+    code span.pp { color: #ad0000; } /* Preprocessor */
+    code span.sc { color: #5e5e5e; } /* SpecialChar */
+    code span.ss { color: #20794d; } /* SpecialString */
+    code span.st { color: #20794d; } /* String */
+    code span.va { color: #111111; } /* Variable */
+    code span.vs { color: #20794d; } /* VerbatimString */
+    code span.wa { color: #5e5e5e; font-style: italic; } /* Warning */
   </style>
   <link rel="stylesheet" href="presentation_files/libs/revealjs/dist/theme/quarto-0427d8d92a431aa6a6430e53ec02a470.css">
   <link rel="stylesheet" href="styles.css">
@@ -151,7 +217,7 @@ Filippo Pilutti
 </section>
 <section id="listen-first" class="slide level2 center">
 <h2>Listen first</h2>
-<video data-autoplay="" controls="" src="co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;">
+<video data-autoplay="" controls="" src="../co2_geiger.mp4" style="display: block; margin: 0 auto; height: 660px;">
 </video>
 <div class="caption">
 <p>Each click and each line is <strong>1 billion tonnes of CO₂</strong> from burning coal, oil or gas, 1750–2025</p>
@@ -222,7 +288,93 @@ Filippo Pilutti
 </div>
 </div></div>
 <aside class="notes">
-<p>(1:00) Data and events. Using cumulative sums means no fraction of a billion tonnes is lost. Inside its year each event falls at a random instant, so the clicks sound irregular like a real Geiger counter. The histogram is the “score”: the same table drives both sound and video, which keeps them in sync.</p>
+<p>(0:45) Data and events. Inside its year each event falls at a random instant, so the clicks sound irregular like a real Geiger counter. The histogram is the “score”: the same table drives both sound and video, which keeps them in sync.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="building-the-events-table-in-r" class="slide level2">
+<h2>Building the events table in R</h2>
+<div class="columns">
+<div class="column" style="width:58%;">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-code-line-numbers="|2-4|6-8|10|11-12"><pre class="sourceCode numberSource r number-lines code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="" aria-label="1"></a>art_events <span class="ot">&lt;-</span> art_data <span class="sc">|&gt;</span></span>
+<span id="cb1-2"><a href="" aria-label="2"></a>  <span class="fu">pivot_longer</span>(<span class="fu">c</span>(coal, gas, oil),</span>
+<span id="cb1-3"><a href="" aria-label="3"></a>               <span class="at">names_to =</span> <span class="st">"fuel"</span>,</span>
+<span id="cb1-4"><a href="" aria-label="4"></a>               <span class="at">values_to =</span> <span class="st">"emissions"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb1-5"><a href="" aria-label="5"></a>  <span class="fu">group_by</span>(fuel) <span class="sc">|&gt;</span></span>
+<span id="cb1-6"><a href="" aria-label="6"></a>  <span class="fu">mutate</span>(<span class="at">cum =</span> <span class="fu">cumsum</span>(emissions),</span>
+<span id="cb1-7"><a href="" aria-label="7"></a>         <span class="at">n_events =</span> <span class="fu">floor</span>(cum <span class="sc">/</span> unit) <span class="sc">-</span></span>
+<span id="cb1-8"><a href="" aria-label="8"></a>           <span class="fu">floor</span>(<span class="fu">lag</span>(cum, <span class="at">default =</span> <span class="dv">0</span>) <span class="sc">/</span> unit)) <span class="sc">|&gt;</span></span>
+<span id="cb1-9"><a href="" aria-label="9"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb1-10"><a href="" aria-label="10"></a>  <span class="fu">uncount</span>(n_events) <span class="sc">|&gt;</span></span>
+<span id="cb1-11"><a href="" aria-label="11"></a>  <span class="fu">mutate</span>(<span class="at">time =</span> (year <span class="sc">-</span> year_first <span class="sc">+</span> <span class="fu">runif</span>(<span class="fu">n</span>())) <span class="sc">*</span></span>
+<span id="cb1-12"><a href="" aria-label="12"></a>           sec_per_year)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div><div class="column" style="width:42%;">
+<div class="small">
+<p><strong>Example: coal</strong>, <code>unit</code> = 1,000 Mt</p>
+</div>
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Year</th>
+<th style="text-align: right;">Emissions (Mt)</th>
+<th style="text-align: right;">Cumulative (Mt)</th>
+<th style="text-align: right;">Events</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1806</td>
+<td style="text-align: right;">32.7</td>
+<td style="text-align: right;">989.5</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1807</td>
+<td style="text-align: right;">36.2</td>
+<td style="text-align: right;">1,025.7</td>
+<td style="text-align: right;"><strong>1</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1808</td>
+<td style="text-align: right;">35.5</td>
+<td style="text-align: right;">1,061.2</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">…</td>
+<td style="text-align: right;">…</td>
+<td style="text-align: right;">…</td>
+<td style="text-align: right;">…</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2024</td>
+<td style="text-align: right;">15,707.9</td>
+<td style="text-align: right;">848,749.1</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2025</td>
+<td style="text-align: right;">15,720.9</td>
+<td style="text-align: right;">864,470.0</td>
+<td style="text-align: right;"><strong>16</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="small">
+<p>The remainder is carried over: no fraction of a billion tonnes is lost.</p>
+</div>
+</div></div>
+<aside class="notes">
+<p>(1:00) Step through the highlighted lines (right arrow): 1. one row per year and fuel (pivot_longer); 2. cumulative emissions, and how many multiples of 1 billion tonnes are crossed this year; 3. uncount() repeats each row once per event; 4. each event gets a random instant inside its year, at 0.25 s per year. Example: coal crosses 1 billion tonnes in 1807, the first click of the artwork.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -295,25 +447,23 @@ Filippo Pilutti
 <div class="columns">
 <div class="column" style="width:55%;">
 <ul>
-<li><span class="coal">Coal</span>: a low, crackling thump</li>
-<li><span class="oil">Oil</span>: a mid-pitched “tock”</li>
-<li><span class="gas">Gas</span>: a bright, short tick</li>
+<li>Each click = a decaying tone + a short burst of noise</li>
 <li>Background: dark noise, louder as the planet warms</li>
 <li>Above ~20 clicks per second (around <strong>1950</strong>) the ear stops counting: the clicks merge into a roar</li>
 </ul>
 </div><div class="column" style="width:45%;">
-<p>1880–1899</p>
-<audio controls="" src="data/clip_1880.wav">
+<p><span class="coal">Coal</span>: a low, crackling thump</p>
+<audio controls="" src="data/sound_coal.wav">
 </audio>
-<p>2006–2025</p>
-<audio controls="" src="data/clip_2006.wav">
+<p><span class="oil">Oil</span>: a mid-pitched “tock”</p>
+<audio controls="" src="data/sound_oil.wav">
 </audio>
-<div class="small">
-<p>Both 5 seconds long, same volume settings</p>
-</div>
+<p><span class="gas">Gas</span>: a bright, short tick</p>
+<audio controls="" src="data/sound_gas.wav">
+</audio>
 </div></div>
 <aside class="notes">
-<p>(1:15 including the two clips) Each click = decaying tone + burst of noise, built sample by sample with tuneR. Play the two clips: 20 years of the 19th century, then the last 20 years.</p>
+<p>(1:10 including the three examples) Each fuel has its own timbre, so the three can be told apart by ear, like the colours in the image. Play the three examples (five clicks each, about 2 seconds). Then: in the video, from around 1950 the clicks are so many that they merge into a continuous roar.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -350,7 +500,7 @@ Filippo Pilutti
 <h2>Six periods, one canvas each</h2>
 
 <img data-src="data/six_canvases.png" style="width:100.0%" class="r-stretch"><aside class="notes">
-<p>(0:45) Same lines, split by period: 44, 75, 110, 266, 511, 792 lines. Colours show the fuel mix: coal alone in the 19th century, then oil and gas. The canvas warms with the temperature reached at the end of each period.</p>
+<p>(0:40) Same lines, split by period: 44, 75, 110, 266, 511, 792 lines. Colours show the fuel mix: coal alone in the 19th century, then oil and gas. The canvas warms with the temperature reached at the end of each period.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -365,8 +515,6 @@ Filippo Pilutti
 </section>
 <section id="how-it-is-made" class="slide level2">
 <h2>How it is made</h2>
-<div class="columns">
-<div class="column" style="width:55%;">
 <ul>
 <li><strong>One table of events</strong> drives sound and image: synchronised by construction</li>
 <li>Sound: <code>tuneR</code>, 3.2 million samples written to a WAV file</li>
@@ -374,14 +522,8 @@ Filippo Pilutti
 <li>Video: <code>av</code> joins frames and audio into an MP4</li>
 <li>Everything in <strong>R</strong></li>
 </ul>
-</div><div class="column" style="width:45%;">
-<div class="small">
-<p><strong>A lesson learned</strong><br>
-A <code>+</code> instead of a <code>*</code> in one click added a constant to every gas click. Invisible in the code, it shifted the whole signal and made the ending quieter. Fixed with a high-pass filter.</p>
-</div>
-</div></div>
 <aside class="notes">
-<p>(0:45) Pipeline in one breath. The bug anecdote shows why checking the data (here, the loudness chart) matters also in art.</p>
+<p>(0:30) Pipeline in one breath: one table, three outputs.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -405,7 +547,7 @@ A <code>+</code> instead of a <code>*</code> in one click added a constant to ev
 <p>Limits: turbulence is a metaphor; cement and flaring are excluded; loudness does not grow in proportion to emissions, the information is in the density of the clicks.</p>
 </div>
 <aside class="notes">
-<p>(1:00) Answer the two questions of the challenge in short form: data art reveals the experience of time and accumulation; emotional understanding is a legitimate entry point, complementary to the charts.</p>
+<p>(0:55) Answer the two questions of the challenge in short form: data art reveals the experience of time and accumulation; emotional understanding is a legitimate entry point, complementary to the charts.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;

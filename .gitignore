@@ -4,9 +4,12 @@
 .httr-oauth
 .DS_Store
 .quarto
+.RDataTmp
 *.csv
 rsconnect
 data
+!dc10/data/
+dc10/data/frames
 *_cache
 *_files
 dc09/nasa.Rmd

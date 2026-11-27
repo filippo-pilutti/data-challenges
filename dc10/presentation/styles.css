@@ -75,3 +75,7 @@
 /* Columns aligned on their vertical centre */
 .reveal .columns.middle { align-items: center; }
 .reveal .columns.middle > .column { vertical-align: middle; }
+
+/* Code on the slides */
+.reveal pre { font-size: 0.66em; }
+.reveal pre code { max-height: none; }

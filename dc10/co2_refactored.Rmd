@@ -1073,16 +1073,21 @@ flow_plot <- ggplot() +
 ggsave(file.path(data_dir, "flow_explained.png"), flow_plot,
        width = 12, height = 6.3, dpi = 150, bg = "white")
 
-# 3. Two 5-second audio clips: 1880-1899 and the last 20 years
-save_clip <- function(from_year, to_year, file) {
-  clip <- extractWave(wave,
-                      from = (from_year - year_first) * sec_per_year,
-                      to   = (to_year + 1 - year_first) * sec_per_year,
-                      xunit = "time")
-  writeWave(clip, file)
+# 3. One sound example per fuel: five clicks, 0.4 seconds apart
+set.seed(seed_clicks)
+for (f in fuel_order) {
+  example <- numeric(round(2.2 * sr))                 # 2.2 seconds of silence
+  for (k in 0:4) {
+    click <- make_click(f)
+    start <- round(k * 0.4 * sr) + 1                  # one click every 0.4 s
+    idx   <- start:(start + length(click) - 1)
+    example[idx] <- example[idx] + click
+  }
+  example <- highpass(example, click_highpass_ms)
+  example <- example / max(abs(example)) * peak_level  # same peak for the three fuels
+  writeWave(Wave(left = round(example * 32767), samp.rate = sr, bit = 16),
+            file.path(data_dir, paste0("sound_", f, ".wav")))
 }
-save_clip(1880, 1899, file.path(data_dir, "clip_1880.wav"))
-save_clip(2006, 2025, file.path(data_dir, "clip_2006.wav"))
 
 # 4. Last frame of the video, for the closing slide
 ragg::agg_png(file.path(data_dir, "final_frame.png"),
