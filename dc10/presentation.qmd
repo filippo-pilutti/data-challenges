@@ -1,5 +1,5 @@
 ---
-title: "Global warming through data"
+title: "The sound of CO₂"
 subtitle: "An artistic approach to 275 years of CO₂ emissions"
 author: "Filippo Pilutti"
 institute: "Advanced Data Science · University of Udine"
@@ -222,8 +222,8 @@ Pipeline in one breath: one table, three outputs.
 ## What the artwork reveals
 
 - **Time is lived, not read**: 150 years almost silent, then half of all clicks in the last 7 seconds
-- **Flow and stock** are separate: you hear the yearly dips (1945, 2009, 2020), but the lines never go away
-- **Emotional understanding**: the final roar and the silence after it say *how much* before any number
+- **Accumulation becomes visible**: each click lasts an instant, but its line never goes away, so the canvas keeps filling up like the atmosphere
+- **Emotional understanding**: the analysis tells *how much*, the artwork lets you feel *what it means*, as long as it stays anchored to the data
 
 ::: small
 Limits: turbulence is a metaphor; cement and flaring are excluded; loudness does not grow in proportion to emissions, the information is in the density of the clicks.
@@ -231,7 +231,9 @@ Limits: turbulence is a metaphor; cement and flaring are excluded; loudness does
 
 ::: notes
 (0:55)
-Answer the two questions of the challenge in short form: data art reveals the experience of time and accumulation; emotional understanding is a legitimate entry point, complementary to the charts.
+Data art does not add new data: it makes the same patterns perceptible in a different way.
+Flow and stock: the clicks are the yearly emissions and vanish at once, the lines are the accumulated CO2 and never disappear.
+Emotion completes the analysis, it does not replace it: every click and every line maps to a precise quantity, and the metaphors are declared.
 :::
 
 ## Thank you {.center}

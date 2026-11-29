@@ -1011,6 +1011,16 @@ cat(sprintf('<video controls width="100%%"><source src="%s" type="video/mp4"></v
 ```
 
 
+## Conclusions
+
+### Can data art reveal patterns that conventional visualization cannot?
+
+Data art does not contain information that is missing from the data or from a good chart, but it can make some patterns perceptible in a different way. In this artwork, time is experienced rather than read: the 150 years before 1900 are almost silent, while about half of all clicks arrive in the last few seconds, which makes the acceleration of emissions felt as waiting and then as being overwhelmed. Around 1950 the clicks become too dense to be counted and merge into a roar, turning a change in quantity into a change in quality. The price is precision: nobody can read an exact value from the video, just get a general understanding. Data art and visualization are therefore complementary: the first helps us perceive scale and rhythm, the second lets us read and compare values.
+
+### Is emotional understanding a legitimate form of understanding data?
+
+Knowing that the last 25 years account for almost half of all emissions is information; hearing the final roar after a minute of near-silence gives that number weight and meaning, and makes it easier to remember. Since the gap between knowing and acting is one of the central problems of climate change, this kind of understanding matters. However, emotion can also be used to manipulate: the same data with a more threatening sound or a more aggressive palette would produce a different reaction. Emotional understanding is legitimate when it remains anchored to the data and is transparent about its choices. In this artwork every click and every line corresponds to a precise quantity, the turbulence is declared as a metaphor, and the limits (excluded sources, loudness not proportional to emissions) are made explicit. Under these conditions, emotion does not replace analytical understanding but completes it: the analysis tells us *how much*, the artwork lets us feel *what it means*.
+
 
 
 
