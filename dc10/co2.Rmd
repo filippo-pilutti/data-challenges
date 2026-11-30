@@ -379,7 +379,7 @@ ggplot(fuels_top, aes(x = emissions, y = country, fill = fuel)) +
   theme_minimal()
 ```
 
-Coal was the dominant source of CO₂ emissions until the late 1960s, when oil overtook it with the post-war expansion of road transport and industry. Since the early 2000s coal has regained first place, driven mainly by China’s rapid industrialisation, and global emissions from all three fuels are still growing. The fuel mix varies widely between countries: coal accounts for about three quarters of fossil emissions in China and about 70% in India, while it has almost disappeared in the United Kingdom, Canada and France, where emissions come mostly from oil and gas. The countries whose emissions have already peaked are largely those that moved away from coal, while those still growing depend heavily on it.
+Coal was the dominant source of CO₂ emissions until the late 1960s, when oil overtook it with the post-war expansion of road transport and industry. Since the mid 2000s coal has regained first place, driven mainly by China’s rapid industrialization, and global emissions from all three fuels are still growing. The fuel mix varies widely between countries: coal accounts for about three quarters of fossil emissions in China and about 70% in India, while it has almost disappeared in the United Kingdom, Canada and France, where emissions come mostly from oil and gas. The countries whose emissions have already peaked are largely those that moved away from coal, while those still growing depend heavily on it.
 
 
 
@@ -494,7 +494,7 @@ gdp_countries |>
   labs(title = "Residuals of the GDP-CO2 model",
        subtitle = 
          "Red: countries emitting much more CO2 than expected given their GDP\n
-       Black: countries emitting much less CO2 than expected given their GDP",
+       Blue: countries emitting much less CO2 than expected given their GDP",
        x = "log10(GDP)", y = "Residual") 
 ```
 
