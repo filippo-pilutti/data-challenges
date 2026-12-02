@@ -46,10 +46,10 @@ dolphin <- tbl_graph(nodes = nodes, edges = edges, directed = FALSE)
 dolphin
 
 # First visualization
-dolphin |> ggraph(layout = "fr") +
+dolphin |> ggraph(layout = "stress") +
   geom_edge_link(alpha = 0.3) +
-  geom_node_point(aes(color = sex), size = 2.5) +
-  scale_color_manual(values = c("M" = "blue", "F" = "red", "U" = "black"))
+  geom_node_point(aes(color = sex, stroke = 1), size = 2.5) +
+  scale_color_manual(values = c("M" = "steelblue", "F" = "pink", "U" = "black"))
 ```
 
 ## 1. Are tied dolphins friends or lovers? 
@@ -62,7 +62,7 @@ dolphin <- dolphin |>
     sex_to = .N()$sex[to],
     rel = case_when(
       sex_from == "U" | sex_to == "U" ~ "unknown",
-      sex_from == sex_to & (sex_from == "M" | sex_to == "F") ~ "friendship",
+      sex_from == sex_to ~ "friendship",
       TRUE ~ "love"
     )
   )
@@ -74,11 +74,196 @@ relationships <- dolphin |>
 
 relationships
 
-dolphin |> ggraph(layout = "fr") +
-  geom_edge_link(aes(edge_color = rel), width = 0.8) +
-  scale_edge_color_manual(values = c("friendship" = "blue", "love" = "red", "unknown" = "black")) +
+dolphin |> ggraph(layout = "stress") +
+  geom_edge_link(aes(edge_color = rel, alpha = 0.5), width = 0.8) +
+  scale_edge_color_manual(
+    values = c(
+      "friendship" = "steelblue",
+      "love" = "firebrick",
+      "unknown" = "black"
+      )
+    ) +
   geom_node_point(aes(shape = sex), size = 2.5)
   
 ```
+
+```{r}
+relationships |>
+  ggplot(aes(x = rel, y = n, fill = rel)) +
+  geom_col(width = 0.6) +
+  scale_fill_manual(values = c(
+    "friendship" = "steelblue",
+    "love" = "firebrick",
+    "unknown" = "black"
+  )) +
+  labs(
+    title = "Types of Relationships",
+    x = "Relationship type",
+    y = "Number of edges"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+Assuming that same-sex ties are friendships and ties between distinct sexes are love relationships, 104 out of the 148 classified ties are friendships (70%) and 44 are love ties (30%). 11 ties involve at least a dolphin of unknown sex.
+
+
+## 2. Compute degree, closeness, betweenness and PageRank on the network. Are female dolphins performing better than male ones on these metrics?
+
+```{r}
+# Compute centrality measures
+dolphin <- dolphin |>
+  activate(nodes) |>
+  mutate(
+    degree = centrality_degree(),
+    closeness = centrality_closeness(normalized = TRUE),
+    betweenness = centrality_betweenness(),
+    pagerank = centrality_pagerank()
+  )
+
+# Extract the node table for the numerical comparisons
+centrality <- dolphin |>
+  activate(nodes) |>
+  as_tibble() |>
+  arrange(desc(degree))
+
+centrality
+```
+
+```{r}
+# Comparison between males and females' centrality
+males <- centrality |>
+  filter(sex == "M") |>
+  summarise(
+    degree_mean = mean(degree),
+    degree_median = median(degree),
+    closeness_mean = mean(closeness),
+    closeness_median = median(closeness),
+    betweenness_mean = mean(betweenness),
+    betweenness_median = median(betweenness),
+    pagerank_mean = mean(pagerank),
+    pagerank_median = median(pagerank)
+  )
+
+females <- centrality |>
+  filter(sex == "F") |>
+  summarise(
+    degree_mean = mean(degree),
+    degree_median = median(degree),
+    closeness_mean = mean(closeness),
+    closeness_median = median(closeness),
+    betweenness_mean = mean(betweenness),
+    betweenness_median = median(betweenness),
+    pagerank_mean = mean(pagerank),
+    pagerank_median = median(pagerank)
+  )
+
+bind_rows(
+  females |> mutate(sex = "F"),
+  males   |> mutate(sex = "M")
+) |>
+  relocate(sex)
+```
+```{r}
+centrality |>
+  filter(sex != "U") |>
+  pivot_longer(
+    cols = c(degree, closeness, betweenness, pagerank),
+    names_to = "measure",
+    values_to = "value"
+  ) |>
+  ggplot(aes(x = sex, y = value, fill = sex)) +
+  scale_fill_manual(values = c(
+    "M" = "lightblue",
+    "F" = "pink"
+  )) +
+  geom_boxplot() +
+  facet_wrap(~ measure, scales = "free_y")
+```
+
+```{r}
+# How many dolphins per each sex are there in the top 10 for each centrality measure
+centrality |>
+  filter(sex != "U") |>
+  pivot_longer(
+    cols = c(degree, closeness, betweenness, pagerank),
+    names_to = "measure",
+    values_to = "value"
+  ) |>
+  group_by(measure) |>
+  slice_max(value, n = 10) |>
+  count(measure, sex)
+```
+
+Female dolphins score slightly higher than males on all four measures, both in mean and median, but the differences are rather small. The clearest case is probably closeness: females are on average a bit closer to the rest of the group, and 7 out of the 10 dolphins with the highest closeness are female. Overall, females perform marginally better.
+
+```{r}
+# Network visualization with centrality measures
+
+# Degree
+dolphin |>
+  ggraph(layout = "stress") +
+  geom_edge_link(alpha = 0.3) +
+  geom_node_point(aes(size = degree, color = sex)) +
+  geom_node_text(aes(label = degree), repel = TRUE, size = 3) +
+  scale_color_manual(values = c("M" = "steelblue", "F" = "pink", "U" = "black")) +
+  labs(title = "Degree")
+
+# Closeness
+dolphin |>
+  ggraph(layout = "stress") +
+  geom_edge_link(alpha = 0.3) +
+  geom_node_point(aes(size = closeness, color = sex)) +
+  geom_node_text(aes(label = round(closeness, 3)), repel = TRUE, size = 3) +
+  scale_color_manual(values = c("M" = "steelblue", "F" = "pink", "U" = "black")) +
+  labs(title = "Closeness")
+
+# Betweenness
+dolphin |>
+  ggraph(layout = "stress") +
+  geom_edge_link(alpha = 0.3) +
+  geom_node_point(aes(size = betweenness, color = sex)) +
+  geom_node_text(aes(label = round(betweenness, 1)), repel = TRUE, size = 3) +
+  scale_color_manual(values = c("M" = "steelblue", "F" = "pink", "U" = "black")) +
+  labs(title = "Betweenness")
+
+# Pagerank
+dolphin |>
+  ggraph(layout = "stress") +
+  geom_edge_link(alpha = 0.3) +
+  geom_node_point(aes(size = pagerank, color = sex)) +
+  geom_node_text(aes(label = round(pagerank, 3)), repel = TRUE, size = 3) +
+  scale_color_manual(values = c("M" = "steelblue", "F" = "pink", "U" = "black")) +
+  labs(title = "Pagerank")
+
+```
+
+
+## 3. Study the correlation among the four centrality measures and visualize it with the corrplot package
+
+```{r}
+# Build the correlation matrix (Pearson)
+corr_matrix <- centrality |>
+  select(degree, closeness, betweenness, pagerank) |>
+  cor()
+
+round(corr_matrix, 2)
+
+# Visualization with corrplot
+corrplot(
+  corr_matrix,
+  method = "color",
+  addCoef.col = "white",
+  tl.col = "black",
+  col = COL1("Blues")
+)
+```
+
+All four centrality measures are positively correlated: dolphins that are central for one measure tend to be central also for the other measures. Degree and PageRank are almost identical (r = 0.98): in an undirected graph a random surfer visits each node roughly in proportion to its degree, so PageRank adds little to no information beyond degree. Closeness is moderately correlated (r = 0.71) to the local degree: having many ties shortens the distance to the rest of the dolphins, but closeness also depends on where a dolphin is placed in the whole network, not only on its local neighbors. Closeness and betweenness (r = 0.67) are correlated beacause they are both based on shortest paths: dolphins that sit in the middle of the network are close to everyone and also lie on many paths between others. Betweenness shows the weakest correlation to degree: (r = 0.59): a few dolphins that connect the two main groups of the network have a high value of betweenness, despite their small degree, while some well-connected dolphins lie on few shortest paths between other dolphins.
+
+
+
+
+
 
 
