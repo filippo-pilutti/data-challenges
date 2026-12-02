@@ -1,8 +1,12 @@
 ---
 title: "A dolphin social network"
-output: html_document
-editor_options: 
-  chunk_output_type: inline
+author: "Filippo Pilutti"
+date: "`r Sys.Date()`"
+output:
+  prettydoc::html_pretty:
+    theme: tactile
+    highlight: github
+    toc: false
 ---
 ```{r setup, include=FALSE}
 # cache results
@@ -20,5 +24,61 @@ David Lusseau, a researcher at the University of Aberdeen, observed the group of
 2. Compute degree, closeness, betweenness and PageRank on the network. Are female dolphins performing better than male ones on these metrics?
 3. Study the correlation among the four centrality measures and visualize it with the [corrplot](https://cran.r-project.org/web/packages/corrplot/vignettes/corrplot-intro.html) package
 
+
+## Setup and data loading
+
+```{r}
+library(tidyverse)
+library(tidygraph)
+library(ggraph)
+library(corrplot)
+
+nodes <- read_csv("dolphin_nodes.csv")
+edges <- read_csv("dolphin_edges.csv")
+
+glimpse(nodes)
+glimpse(edges)
+
+nodes |> count(sex)
+
+# Build the actual graph
+dolphin <- tbl_graph(nodes = nodes, edges = edges, directed = FALSE)
+dolphin
+
+# First visualization
+dolphin |> ggraph(layout = "fr") +
+  geom_edge_link(alpha = 0.3) +
+  geom_node_point(aes(color = sex), size = 2.5) +
+  scale_color_manual(values = c("M" = "blue", "F" = "red", "U" = "black"))
+```
+
+## 1. Are tied dolphins friends or lovers? 
+
+```{r}
+dolphin <- dolphin |>
+  activate(edges) |>
+  mutate(
+    sex_from = .N()$sex[from],
+    sex_to = .N()$sex[to],
+    rel = case_when(
+      sex_from == "U" | sex_to == "U" ~ "unknown",
+      sex_from == sex_to & (sex_from == "M" | sex_to == "F") ~ "friendship",
+      TRUE ~ "love"
+    )
+  )
+
+relationships <- dolphin |>
+  activate(edges) |>
+  as_tibble() |>
+  count(rel)
+
+relationships
+
+dolphin |> ggraph(layout = "fr") +
+  geom_edge_link(aes(edge_color = rel), width = 0.8) +
+  scale_edge_color_manual(values = c("friendship" = "blue", "love" = "red", "unknown" = "black")) +
+  geom_node_point(aes(shape = sex), size = 2.5)
+  
+```
 
 
