@@ -1,0 +1,25 @@
+---
+title: "European natural gas pipeline network"
+output: html_document
+editor_options: 
+  chunk_output_type: inline
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(cache = TRUE, echo = TRUE, eval = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+We work on the European natural gas pipeline network. Data comes from the website of the [International Energy Agency](https://www.iea.org). The network is depicted here: [European natural gas pipeline network](iea.png). The nodes of the gas network are countries and the edges are undirected pipes weighted with cumulative gas flow.  
+
+## Dataset
+
+XML encoding of the gas network: [gas.xml](gas.xml)   
+
+
+## Data challenges
+
+1. On the gas network, compute and compare Katz centrality and power. 
+2. In particular, identify powerful contries that are not central and central countries that are not powerful. 
+3. Moreover, plot the network with node size proportional to power and centrality and edge width proportional to gas flow. 
+

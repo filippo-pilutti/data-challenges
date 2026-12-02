@@ -6,6 +6,7 @@
 .quarto
 .RDataTmp
 *.csv
+*.xml
 rsconnect
 data
 *_cache
