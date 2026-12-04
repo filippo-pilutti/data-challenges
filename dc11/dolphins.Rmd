@@ -75,7 +75,7 @@ relationships <- dolphin |>
 relationships
 
 dolphin |> ggraph(layout = "stress") +
-  geom_edge_link(aes(edge_color = rel, alpha = 0.5), width = 0.8) +
+  geom_edge_link(aes(edge_color = rel), alpha = 0.5, width = 0.8) +
   scale_edge_color_manual(
     values = c(
       "friendship" = "steelblue",
@@ -158,11 +158,13 @@ females <- centrality |>
     pagerank_median = median(pagerank)
   )
 
-bind_rows(
-  females |> mutate(sex = "F"),
-  males   |> mutate(sex = "M")
-) |>
-  relocate(sex)
+as.data.frame(
+  bind_rows(
+    females |> mutate(sex = "F"),
+    males   |> mutate(sex = "M")
+    ) |>
+    relocate(sex)
+  )
 ```
 ```{r}
 centrality |>

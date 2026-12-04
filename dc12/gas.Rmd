@@ -279,7 +279,7 @@ scores |> ggplot(aes(x = log_katz, y = log_power)) +
   ) +
   scale_color_gradient2(low = "firebrick", mid = "grey80", high = "steelblue",
                         name = "Residual") +
-  labs(x = "log(Katz centrality", y = "log(Power") +
+  labs(x = "log(Katz centrality)", y = "log(Power)") +
   theme_minimal()
 ```
 
