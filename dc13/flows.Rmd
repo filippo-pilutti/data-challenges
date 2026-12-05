@@ -1,0 +1,52 @@
+---
+title: "Interdisciplinarity and autarchy in science"
+output:
+  html_document:
+    df_print: paged
+editor_options: 
+  chunk_output_type: inline
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(cache=TRUE, fig.align='center', message = FALSE, warning = FALSE)
+```
+
+You are given the flow matrix containing citations among academic papers in disciplines. Rows and colums maps to disciplines and an entry in position $i$ and $j$ of the matrix corresponds to the *absolute* flow of citations from discipline $i$ to discipline $j$. Source: [Quantifying the higher-order influence of scientific publications](https://link.springer.com/article/10.1007/s11192-020-03580-9).
+
+1. The [discipline names](disciplines.txt) and the [discipline sizes](size.txt)
+2. The [absolute flows](flows.txt) (one row per line)
+
+## Challanges
+1. What are the most self-citing disciplines? And the most cited ones?
+1. Normalize the flows by comparing observed and expected flows (see note below)
+1. Visualize the normalized flow network using one of the tests
+1. Discover the most interdisciplinary disciplines using Rao quadratic entropy
+
+The expected flow from node $i$ to node $j$ is $$\frac{out_i \cdot in_j}{n}$$ with $in_j$ the inflow of $j$, $out_i$ the outflow of $i$, and $n$ the total flow. Indeed $in_j / n$ is the probability of flowing to $j$, and hence $out_i \cdot in_j/n$ is the expected flow coming from $i$ and directed to $j$. 
+
+If $F$ is the flow matrix and $E$ is the expected flow matric, we can compare them in two ways:
+
+1. X-test: $$\frac{F - E}{\sqrt{E}}$$ 
+2. G-test: $$F * \log \frac{F}{E}$$
+
+```{r igraph, message = FALSE, warning = FALSE}
+library(tidyverse)
+library(igraph)
+library(ggraph)
+```
+
+
+### Read dataset
+```{r read}
+# discipline names
+disc = scan("disciplines.txt", what = character(0), sep="\n")
+
+# number of disciplines
+ndisc = length(disc)
+
+# size of disciplines (number of papers)
+size_disc = scan("size.txt", what = numeric(0), sep="\n")
+
+# flow matrix: entry in position (i,j) are citations from i to j
+F = matrix(scan("flows.txt", what = numeric(0), sep=","), nrow = ndisc, ncol = ndisc)
+```
