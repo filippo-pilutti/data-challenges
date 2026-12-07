@@ -1,6 +1,12 @@
 ---
 title: "Madrid train bombing network"
-output: html_document
+author: "Filippo Pilutti"
+date: "`r Sys.Date()`"
+output:
+  prettydoc::html_pretty:
+    theme: tactile
+    highlight: github
+    toc: false
 ---
 
 ```{r setup, include=FALSE}

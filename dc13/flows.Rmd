@@ -1,10 +1,12 @@
 ---
 title: "Interdisciplinarity and autarchy in science"
+author: "Filippo Pilutti"
+date: "`r Sys.Date()`"
 output:
-  html_document:
-    df_print: paged
-editor_options: 
-  chunk_output_type: inline
+  prettydoc::html_pretty:
+    theme: tactile
+    highlight: github
+    toc: false
 ---
 
 ```{r setup, include=FALSE}
