@@ -13,12 +13,12 @@ output:
 knitr::opts_chunk$set(cache=TRUE, fig.align='center', message = FALSE, warning = FALSE)
 ```
 
-You are given the flow matrix containing citations among academic papers in disciplines. Rows and colums maps to disciplines and an entry in position $i$ and $j$ of the matrix corresponds to the *absolute* flow of citations from discipline $i$ to discipline $j$. Source: [Quantifying the higher-order influence of scientific publications](https://link.springer.com/article/10.1007/s11192-020-03580-9).
+You are given the flow matrix containing citations among academic papers in disciplines. Rows and columns maps to disciplines and an entry in position $i$ and $j$ of the matrix corresponds to the *absolute* flow of citations from discipline $i$ to discipline $j$. Source: [Quantifying the higher-order influence of scientific publications](https://link.springer.com/article/10.1007/s11192-020-03580-9).
 
 1. The [discipline names](disciplines.txt) and the [discipline sizes](size.txt)
 2. The [absolute flows](flows.txt) (one row per line)
 
-## Challanges
+## Challenges
 1. What are the most self-citing disciplines? And the most cited ones?
 1. Normalize the flows by comparing observed and expected flows (see note below)
 1. Visualize the normalized flow network using one of the tests
@@ -50,5 +50,199 @@ ndisc = length(disc)
 size_disc = scan("size.txt", what = numeric(0), sep="\n")
 
 # flow matrix: entry in position (i,j) are citations from i to j
-F = matrix(scan("flows.txt", what = numeric(0), sep=","), nrow = ndisc, ncol = ndisc)
+F = matrix(scan("flows.txt", what = numeric(0), sep=","),
+           nrow = ndisc, ncol = ndisc, byrow = TRUE)
 ```
+
+### 1. What are the most self-citing disciplines? And the most cited ones?
+
+```{r}
+# Find self-, in- and out-flows
+
+# Self flow: disciplines citing themselves
+self_flow <- diag(F)
+names(self_flow) <- disc
+
+# Out flow: citations of the discipline to other disciplines
+out_flow <- rowSums(F) - self_flow
+names(out_flow) <- disc
+
+# In flow: other disciplines citing this discipline
+in_flow <- colSums(F) - self_flow
+names(in_flow) <- disc
+
+flows <- tibble(
+  discipline = disc,
+  size = size_disc,
+  self_flow = self_flow,
+  out_flow = out_flow,
+  in_flow = in_flow
+) |>
+  mutate(id = row_number()) |>
+  select(id, everything())
+
+flows
+```
+
+```{r}
+# Most self-citing disciplines
+flows |>
+  mutate(self_citations = self_flow / size) |>
+  arrange(desc(self_citations)) |>
+  select(discipline, self_citations)
+```
+
+```{r}
+flows |> ggplot(aes(
+  x = reorder(discipline, self_flow / size),
+  y = self_flow / size)
+  ) +
+  geom_col(fill = "firebrick") +
+  coord_flip() +
+  labs(x = NULL, y = "Autarchy (self citations per paper)") +
+  theme_minimal()
+```
+
+
+```{r}
+# Most citations from other disciplines
+flows |>
+  mutate(citations_by = in_flow / size) |>
+  arrange(desc(citations_by)) |>
+  select(discipline, citations_by)
+```
+
+```{r}
+flows |> ggplot(aes(
+  x = reorder(discipline, out_flow / size),
+  y = out_flow / size)
+  ) +
+  geom_col(fill = "firebrick") +
+  coord_flip() +
+  labs(x = NULL, y = "Citations from other disciplines (per paper)") +
+  theme_minimal()
+```
+
+
+
+
+
+### 2. Normalize the flows by comparing observed and expected flows
+
+```{r}
+# total flows
+out_total <- rowSums(F) # citations given by i
+in_total <- colSums(F) # citations received by j
+n <- sum(F) # total flow
+
+# expected flow
+E <- outer(out_total, in_total) / n
+rownames(E) <- disc
+colnames(E) <- disc
+```
+
+```{r}
+# X-test
+X <- (F - E) / sqrt(E)
+# G-test
+G <- F * log(F / E)
+```
+
+### 3. Visualize the normalized flow network using one of the tests
+
+```{r}
+# Heatmap of normalized matrix - using X-test
+
+# short labels, same order as disciplines.txt
+short_name = c("Agriculture", "Astronomy", "Basic Life Sci", "Basic Medical", "Biology",
+  "Biomedical", "Chemistry", "Civil Eng", "Clinical Med", "Computer Sci",
+  "Earth Sci", "Economics", "Education", "Electrical Eng", "Energy",
+  "Environmental", "Industrial Eng", "Health Sci", "Info & Comm", "Instruments",
+  "Linguistics", "Management", "Mathematics", "Mechanical Eng", "Physics",
+  "Political Sci", "Psychology", "Social Sci (int.)", "Sociology", "Statistics")
+
+# remove self citations
+X <- X - diag(diag(X))
+rownames(X) <- short_name
+colnames(X) <- short_name
+
+# matrix in long format
+df <- as.data.frame(X) |>
+  rownames_to_column("citing") |>
+  pivot_longer(
+    cols = -citing,
+    names_to = "cited",
+    values_to = "value"
+  )
+
+# limit for heatmap color
+m <- max(abs(df$value), na.rm = TRUE)
+
+df |> ggplot(aes(x = cited, y = citing, fill = value)) +
+  geom_tile() +
+  scale_fill_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    limits = c(-m, m),
+    name = "X-test"
+  ) +
+  scale_y_discrete(limits = rev) +
+  coord_fixed() +
+  theme_minimal(base_size = 8) +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5)
+  ) +
+  labs(
+    x = "Cited disciplines",
+    y = "Citing disciplines"
+  )
+```
+
+```{r}
+# Graph visualization (considering X-test)
+
+# undirected graph - weight of {i, j} = X[i, j] + X[j, i]
+g <- graph_from_adjacency_matrix(X, mode = "plus", weighted = TRUE)
+V(g)$label <- short_name
+
+# positive weights: more than expected
+g |> ggraph(layout = "circle") +
+  geom_edge_link(aes(
+    edge_alpha = weight,
+    filter = weight > quantile(weight, 0.9)),
+    color = "firebrick",
+    show.legend = FALSE) +
+  geom_node_point(size = 2) +
+  geom_node_text(aes(
+    label = label,
+    x = x * 1.06,
+    y = y * 1.06,
+    hjust = ifelse(x < 0, 1, 0)),
+    size = 2.6
+  ) +
+  coord_fixed(clip = "off") +
+  theme_graph() +
+  theme(plot.margin = margin(20, 80, 20, 80))
+
+# negative weights: less than expected
+ggraph(g, layout = "circle") +
+  geom_edge_link(aes(
+    edge_alpha = -weight,
+    filter = weight < quantile(weight, 0.1)),
+    color = "steelblue",
+    show.legend = FALSE) +
+  geom_node_point(size = 2) +
+  geom_node_text(aes(label = label, x = x * 1.06, y = y * 1.06,
+                     hjust = ifelse(x < 0, 1, 0)), size = 2.6) +
+  coord_fixed(clip = "off") +
+  theme_graph() +
+  theme(plot.margin = margin(20, 80, 20, 80))
+```
+
+
+### 4. Discover the most interdisciplinary disciplines using Rao quadratic entropy
+
+
+
