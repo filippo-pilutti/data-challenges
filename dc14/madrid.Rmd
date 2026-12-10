@@ -31,3 +31,47 @@ These four were added together providing a strength of connection index that ran
 1. Use similarity among pairs of terrorists to detect the most similar and most dissimilar individuals 
 1. Use clustering and dissimilarity as distance to discover the terrorist cells and highlight the cells in the terrorist network using different colors
 
+
+### Load and inspect data
+
+```{r}
+library(tidyverse)
+library(igraph)
+
+nodes <- read_csv("nodes.csv")
+ties <- read_csv("ties.csv")
+
+nrow(nodes)
+nrow(ties)
+table(ties[3]) # distribution of the weights
+
+# build graph
+g <- graph_from_data_frame(d = ties, directed = FALSE, vertices = nodes)
+
+# checks
+vcount(g)
+ecount(g)
+is_simple(g)
+is_connected(g)
+summary(strength(g))
+
+# remove isolated nodes
+is_nodes <- which(degree(g) == 0)
+g <- delete_vertices(g, is_nodes)
+
+vcount(g)
+ecount(g)
+is_simple(g)
+is_connected(g)
+summary(strength(g))
+```
+
+### 1. Use similarity among pairs of terrorists to detect the most similar and most dissimilar individuals 
+
+```{r}
+
+```
+
+
+
+
