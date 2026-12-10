@@ -244,5 +244,64 @@ ggraph(g, layout = "circle") +
 
 ### 4. Discover the most interdisciplinary disciplines using Rao quadratic entropy
 
+```{r}
+# cosine similarity
+similarity = function(g, type = "cosine", mode = "col") {
+  A = as_adjacency_matrix(g, attr = "weight", sparse = FALSE)
+  if (mode == "row") {A = t(A)}
+  if (type == "cosine") {
+    euclidean = function(x) {sqrt(x %*% x)}
+    d = apply(A, 2, euclidean)
+    D = diag(1/d)
+    S = D %*% t(A) %*% A %*% D
+  }
+  if (type == "pearson") {
+    S = cor(A)
+  }
+  return(S)
+}
+
+# Rao quadratic function
+rao <- function(p, D) {
+    x = diag(p) %*% D %*% diag(p)
+    return(sum(c(x)))
+}
+```
+
+```{r}
+# directed weighted graph of citations
+f <- graph_from_adjacency_matrix(F, mode = "directed", weighted = TRUE)
+
+S <- similarity(f, type = "cosine", mode = "row")
+D <- 1 - S
+P <- F / rowSums(F)
+
+rao_score <- apply(P, 1, rao, D)
+
+flows <- flows |>
+  mutate(rao = rao_score)
+
+# most interdisciplinary disciplines
+flows |>
+  arrange(desc(rao)) |>
+  select(discipline, rao) |>
+  head(5)
+
+# least interdisciplinary disciplines
+flows |>
+  arrange(rao) |>
+  select(discipline, rao) |>
+  head(5)
+```
+
+```{r}
+ggplot(flows, aes(x = reorder(discipline, rao), y = rao)) +
+  geom_col(fill = "firebrick") +
+  coord_flip() +
+  labs(x = NULL, y = "Rao quadratic entropy") +
+  theme_minimal()
+```
+
+
 
 
