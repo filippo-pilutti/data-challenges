@@ -37,7 +37,11 @@ These four were added together providing a strength of connection index that ran
 ```{r}
 library(tidyverse)
 library(igraph)
+library(ggraph)
+```
 
+
+```{r}
 nodes <- read_csv("nodes.csv")
 ties <- read_csv("ties.csv")
 
@@ -55,6 +59,14 @@ is_simple(g)
 is_connected(g)
 summary(strength(g))
 
+g |> ggraph() +
+  geom_edge_link(aes(alpha = weight)) +
+  geom_node_point(size = 3) +
+  theme_graph()
+
+
+# names of the isolated people, removed from the analysis
+V(g)$name[degree(g) == 0]
 # remove isolated nodes
 is_nodes <- which(degree(g) == 0)
 g <- delete_vertices(g, is_nodes)
@@ -63,15 +75,145 @@ vcount(g)
 ecount(g)
 is_simple(g)
 is_connected(g)
+# fraction of possible pairs that are connected
+edge_density(g)
+# weighted degree (strength): sum of the weights of the ties of each node
 summary(strength(g))
+
 ```
 
-### 1. Use similarity among pairs of terrorists to detect the most similar and most dissimilar individuals 
+
+### 1. Similarity
 
 ```{r}
+# Similarity (Pearson)
+
+# Weighted adjacency matrix
+A <- as_adjacency_matrix(g, attr = "weight", sparse = FALSE)
+
+# Matrix dimension: should be 64x64
+dim(A)
+
+# Should be TRUE: undirected graph
+isSymmetric(A)
+
+# Pearson similarity: correlation between columns
+S = cor(A)
+
+# Remove self similarity
+diag(S) = NA
+
+# Tidy similarity matrix: one row per pair of terrorists
+sim_matrix <- as.data.frame(S) |>
+  rownames_to_column("x") |>
+  pivot_longer(-x, names_to = "y", values_to = "similarity") |>
+  # drop diagonal and keep each pair only once
+  filter(!is.na(similarity), x < y) |>
+  # keep the degrees to interpret the results
+  mutate(degree_x = degree(g)[x], degree_y = degree(g)[y])
+
+# Number of pairs
+nrow(sim_matrix)
 
 ```
 
+```{r}
+# 10 most similar individuals
+head(arrange(sim_matrix, desc(similarity)), 10)
+
+neighbors(g, "Abddenabi Koujma")
+neighbors(g, "Anuar Asri Rifaat")
+```
+
+The 2 most similar individuals both have only one edge, connecting them both to the same person, so they get a similarity score of 1.
+
+```{r}
+# 10 most dissimilar individuals
+head(arrange(sim_matrix, similarity), 10)
+```
+
+The most dissimilar pairs all include Mohamed Chaoui (degree 27) and Jamal Zougam (degree 29). They are the two hubs of the network, and are paired with low-degree nodes, that probably share little to no neighbors with the two hubs.
+
+
+
+### 2. Clustering
+
+```{r}
+# Distance matrix
+D <- 1 - S
+
+# Each node has distance 0 from itself
+diag(D) <- 0
+
+# Distance object
+d <- as.dist(D)
+```
+
+```{r}
+# average-linkage clustering method
+cc <- hclust(d, method = "average")
+# dendogram
+plot(cc, hang = -1, cex = 0.5, xlab = "", sub = "",
+     main = "Average-linkage clustering (Pearson distance)")
+```
+
+
+```{r}
+# Try cutting the dendogram at 2 clusters
+clusters <- as.factor(cutree(cc, k = 2))
+g |> ggraph() +
+  geom_edge_link(aes(alpha = weight)) +
+  geom_node_point(aes(color = clusters), size = 3) +
+  theme_graph()
+```
+
+```{r}
+# Choose number of clusters with merge heights method
+
+# merge heigths: distance at which each of the merges happens
+h <- cc$height
+length(h) # number of merges
+
+# plot of the merge heights
+tibble(merge = seq_along(h), height = h) |>
+  ggplot(aes(x = merge, y = height)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "Merge step", y = "Merge height (distance)")
+
+# jumps between consecutive merges
+# and number of clusters we get by cutting right before the jump
+jumps <- tibble(
+  merge = seq_along(diff(h)),
+  jump = diff(h),
+  k = vcount(g) - merge
+)
+
+# Find the biggest jumps
+jumps |>
+  arrange(desc(jump)) |>
+  head(5)
+```
+No single pronounced jump appears in the merge heights: the jumps leading to 7, 5 and 3 clusters have similar size. We will cut the dendogram at the relative jumps, and visualize the networks.
+
+```{r}
+# Choose number of clusters and cut the dendogram
+plot_cells <- function(k) {
+  V(g)$cell = as.factor(cutree(cc, k = k))
+  g |> ggraph() +
+    geom_edge_link(aes(alpha = weight)) +
+    geom_node_point(aes(color = cell), size = 3) +
+    labs(
+      title = paste(k, "clusters"),
+      color = "Cell"
+    ) +
+    theme_graph()
+}
+
+plot_cells(3)
+plot_cells(5)
+plot_cells(7)
+```
 
 
 
