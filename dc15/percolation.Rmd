@@ -11,7 +11,7 @@ output:
 
 ```{r setup, include=FALSE}
 # cache results
-knitr::opts_chunk$set(cache=TRUE, echo = TRUE, eval = TRUE, message=TRUE, warning = TRUE, fig.align='center')
+knitr::opts_chunk$set(cache=TRUE, echo = TRUE, eval = TRUE, message=FALSE, warning = FALSE, fig.align='center')
 ```
 Jose A. Rodriguez of the University of Barcelona created a network of the individuals involved in the bombing of commuter trains in Madrid on March 11, 2004. Rodriguez used press accounts in the two major Spanish daily newspapers (El Pais and El Mundo) to reconstruct the terrorist network. The names included were of those people suspected of having participated and their relatives. Rodriguez specified 4 kinds of ties linking the individuals involved:
 
@@ -30,4 +30,204 @@ These four were added together providing a strength of connection index that ran
 ## Data challenges
 1. Use k-connected components to find the cohesive groups of terrorists. Highlight the cohesive groups in the graph
 2. Apply different node removal strategies to stress the resilience of the network
+
+### Data loading
+
+```{r}
+library(tidyverse)
+library(igraph)
+library(ggraph)
+```
+
+
+```{r}
+
+nodes <- read_csv("names.csv")
+ties <- read_csv("edges.csv")
+
+nodes <- nodes |> 
+  mutate(id = 1:nrow(nodes)) |>
+  select(id, everything())
+
+# build graph
+g <- graph_from_data_frame(d = ties, directed = FALSE, vertices = nodes)
+
+# remove isolated nodes: they're not a part of any group
+is_nodes <- which(degree(g) == 0)
+g <- delete_vertices(g, is_nodes)
+
+vcount(g)
+ecount(g)
+is_connected(g)
+```
+
+### Cohesive groups
+
+```{r}
+# Since we removed isolated nodes, the network shoud have just one giant
+# component consisting of all nodes
+is_connected(g)
+c <- components(g)
+c$no
+c$csize
+
+# k-connected components
+
+# cohesion of the graph
+vertex_connectivity(g)
+
+cb <- cohesive_blocks(g)
+print(cb)
+plot_hierarchy(cb)
+
+# cohesion (k) and size of each block
+block_k <- cohesion(cb)
+block_size <- sapply(blocks(cb), length)
+
+```
+
+```{r}
+# most cohesive groups: non-leaf block with k >= 5
+is_leaf <- !(seq_along(block_k) %in% parent(cb))
+selected <- which(is_leaf & block_k >= 5)
+
+# members of each selected block
+members <- lapply(selected, function(i) {
+  V(g)$name[as.numeric(blocks(cb)[[i]])]
+})
+names(members) <- paste0("B-", selected, " (k = ", block_k[selected], ")")
+members
+```
+
+```{r, fig.width = 10, fig.height = 5}
+set.seed(42)
+coords <- layout_with_fr(g)
+par(mfrow = c(1, 2))
+
+for (i in selected) {
+  ids <- as.numeric(blocks(cb)[[i]])
+  
+  # Left: just the block
+  h <- induced_subgraph(g, ids)
+  plot(h, vertex.size = 5, vertex.label = NA,
+       main = paste0("B-", i, ": k = ", block_k[i], ", n = ", block_size[i]))
+  
+  # Right: block inside of the network
+  in_block <- seq_len(vcount(g)) %in% ids
+  plot(g, layout = coords, vertex.size = 5, vertex.label = NA,
+       vertex.color = ifelse(in_block, "red", "white"),
+       main = "Position in the network")
+}
+
+par(mfrow = c(1, 1))
+
+```
+
+```{r, fig.width = 10, fig.height = 5}
+# All selected groups in a single plot
+plot(g, layout = coords, vertex.size = 5, vertex.label = NA,
+     vertex.color = "white", edge.color = "grey80",
+     mark.groups = lapply(selected, function(i) {
+       as.numeric(blocks(cb)[[i]])
+     }),
+     main = "Most cohesive groups")
+```
+
+The network has a layered structure. Its core is made of overlapping cliques
+(two blocks with k = 10 and one with k = 8), joined by a few nodes that belong
+to several blocks. These nodes act as brokers between the groups. Block B-3
+(k = 5) is very cohesive internally but attached to the rest of the network
+through a single articulation point, so removing that node would isolate the
+whole group. The nodes outside the highlighted blocks form a weak periphery,
+connected by only one or two ties.
+
+### Percolation (nodes removal)
+
+```{r}
+# percolation removes nodes from a graph and computes 
+# the size of the giant connected component
+# INPUT
+# g: graph to percolate
+# size: number of nodes to remove 
+# d: removal vector
+# OUTPUT
+# giant: a vector with sizes of giant components when nodes are removed
+percolate = function(g, size, d) {
+  
+  giant = vector()
+  
+  # initial size of giant component
+  c = components(g)
+  giant[1] = max(c$csize)
+  
+  # find vital nodes
+  names(d) = 1:length(d)
+  d = sort(d, decreasing=TRUE)
+  vital = as.integer(names(d[1:size]))
+  
+  # compute size of giant component after incremental removal 
+  for (i in 1:size) {
+    c = components(delete_vertices(g, vital[1:i]))
+    giant[i+1] = max(c$csize)
+  }
+  
+  return(giant)
+  
+}
+```
+
+```{r}
+# Test different percolation techniques
+
+set.seed(42)
+
+# Resilience
+size <- vcount(g) / 2
+
+# Random
+rand <- percolate(g, size, d = sample(V(g), size))
+# Degree
+deg <- percolate(g, size, d = degree(g))
+# Pagerank
+pr <- percolate(g, size, d = page_rank(g)$vector)
+# Betweenness
+bet <- percolate(g, size, d = betweenness(g))
+# Closeness
+clo <- percolate(g, size, d = closeness(g))
+```
+
+```{r}
+plot(0:size, rand, type = "l", col = 1,
+     ylim = c(0, vcount(g)),
+     xlab = "Number of removed nodes",
+     ylab = "Size of giant component")
+lines(0:size, deg, col = 2)
+lines(0:size, pr, col = 3)
+lines(0:size, bet, col = 4)
+lines(0:size, clo, col = 5)
+lines(0:size, rep(vcount(g)/2, size + 1), lty = 2)
+legend(x = "bottomleft",
+       legend = c("random", "degree", "pagerank", "betweenness", "closeness"),
+       lty = 1, col = 1:5)
+```
+
+The network is fragile to targeted attacks and much more robust to random
+failures. Degree and PageRank are the most effective strategies early on:
+removing the 6th most central node makes the giant component drop from 56 to
+about 39 nodes, and only 9 removals are needed to halve the network. Betweenness
+reaches the same point after about 12 removals and closeness after about 16,
+while random removal needs about 23. After removing half of the nodes, the
+targeted strategies leave a giant component of only 3 to 8 nodes, against 16
+for random removal. This is the typical "robust yet fragile" behaviour of
+heterogeneous networks: a few central actors, the brokers between the cohesive
+groups, hold the organisation together.
+
+
+
+
+
+
+
+
+
 
